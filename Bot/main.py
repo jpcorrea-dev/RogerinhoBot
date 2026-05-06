@@ -29,6 +29,7 @@ import comandos.skin_loja     as cmd_skin
 from minigames.impostor.jogo import iniciar_jogo, LobbyView, criar_embed_lobby
 from minigames.termo.termo import registrar as registrar_termo
 from economia.moedas import adicionar_coins, COINS_MINIGAME, get_ou_criar_carteira
+from economia.premium import ativar_premium
 
 # ── Bot ───────────────────────────────────────────────────────────────────────
 intents = discord.Intents.default()
@@ -177,6 +178,20 @@ async def iniciar(interaction: discord.Interaction, modo: app_commands.Choice[st
             await verificar_missao_partida(uid, guild_id)
     finally:
         partidas.pop(key, None)
+
+
+@bot.command(name="ativar_premium")
+@commands.is_owner() # Garante que só VOCÊ pode usar para testar
+async def comando_ativar_premium(ctx, guild_id: str = None, dias: int = 30):
+    # Se você não passar um ID, ele usa o ID do servidor atual
+    alvo_id = guild_id or str(ctx.guild.id)
+    
+    try:
+        # Aqui chamamos a função que você já tem no seu arquivo
+        await ativar_premium(alvo_id, dias) 
+        await ctx.send(f"✅ **Premium Ativado!**\nServidor: `{alvo_id}`\nDuração: `{dias} dias`.")
+    except Exception as e:
+        await ctx.send(f"❌ Erro ao ativar: {e}")
 
 # ── on_ready ──────────────────────────────────────────────────────────────────
 @bot.event
