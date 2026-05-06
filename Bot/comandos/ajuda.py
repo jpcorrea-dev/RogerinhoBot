@@ -27,8 +27,9 @@ class AjudaSelect(discord.ui.Select):
         super().__init__(placeholder="Escolha uma categoria...", options=options)
 
     async def callback(self, interaction: discord.Interaction):
-        # Gera o embed baseado na escolha
-        embed = discord.Embed(color=0x3498db)
+        # Cor Dourada/Premium para o bot inteiro
+        COR_PRO = 0xF59E0B 
+        embed = discord.Embed(color=COR_PRO)
         
         if self.values[0] == "home":
             embed.title = await t(self.guild_id, "ajuda_home_titulo")
@@ -48,9 +49,7 @@ class AjudaSelect(discord.ui.Select):
             
         elif self.values[0] == "premium":
             embed.title = await t(self.guild_id, "ajuda_premium_nome")
-            # Usando ```fix para o efeito amarelo/alaranjado solicitado
             embed.description = await t(self.guild_id, "ajuda_premium_valor")
-            embed.color = 0xF59E0B # Dourado Pro
 
         embed.set_footer(text=f"Solicitado por {self.view.autor.name}", icon_url=self.view.autor.display_avatar.url)
         await interaction.response.edit_message(embed=embed)
@@ -63,7 +62,7 @@ def registrar(bot):
         embed = discord.Embed(
             title=await t(guild_id, "ajuda_home_titulo"),
             description=await t(guild_id, "ajuda_home_desc"),
-            color=0x3498db
+            color=0xF59E0B
         )
         embed.set_footer(text=f"Solicitado por {ctx.author.name}", icon_url=ctx.author.display_avatar.url)
         

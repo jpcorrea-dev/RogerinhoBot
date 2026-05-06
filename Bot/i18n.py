@@ -30,14 +30,12 @@ TEXTOS = {
 
         "ajuda_premium_nome": "👑 Rogerinho Pro (Premium)",
         "ajuda_premium_valor": (
-            "```fix\n"
-            "/skin-loja - Altera o visual da loja.\n"
-            "/config-gartic ativar - Ativa contagem Gartic.\n"
-            "/config-gartic canal - Define canal do Gartic.\n"
-            "/config-gartic desativar - Desativa Gartic.\n"
-            "r!set-pts @nome valor - Dá ou tira pontos.\n"
-            "r!resetar - Apaga a pontuação de todos.\n"
-            "```"
+        "`/skin-loja` - Altera o visual da loja.\n"
+        "`/config-gartic ativar` - Ativa contagem Gartic.\n"
+        "`/config-gartic canal` - Define canal do Gartic.\n"
+        "`/config-gartic desativar` - Desativa contagem Gartic.\n"
+        "`r!set-pts @nome valor` - Dá ou tira pontos.\n"
+        "`r!resetar` - Apaga a pontuação de todos no hall."
         ),
         
         "ajuda_rodape": "Solicitado por {nome}",
@@ -141,14 +139,12 @@ TEXTOS = {
 
         "ajuda_premium_nome": "👑 Rogerinho Pro (Premium)",
         "ajuda_premium_valor": (
-            "```fix\n"
-            "/skin-loja - Change shop appearance.\n"
-            "/config-gartic activate - Enable Gartic scoring.\n"
-            "/config-gartic channel - Set Gartic monitor channel.\n"
-            "/config-gartic deactivate - Disable Gartic scoring.\n"
-            "r!set-pts @name value - Add or remove points.\n"
-            "r!reset - Clear all scores.\n"
-            "```"
+        "`/skin-loja` - Change shop appearance.\n"
+        "`/config-gartic activate` - Enable Gartic scoring.\n"
+        "`/config-gartic channel` - Set Gartic monitor channel.\n"
+        "`/config-gartic deactivate` - Disable Gartic scoring.\n"
+        "`r!set-pts @name value` - Add or remove points.\n"
+        "`r!reset` - Clear all scores."
         ),
         
         "ajuda_rodape": "Requested by {nome}",
