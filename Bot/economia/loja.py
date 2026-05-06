@@ -1,5 +1,7 @@
 import discord
 import time
+from PIL import Image
+import os
 from discord.ext import commands
 from discord import app_commands
 from discord.ui import View, Button
@@ -11,6 +13,42 @@ from comandos.skin_loja import get_skin_ativa
 
 NOME_MAX_CHARS = 25
 SLOTS_POR_PAGINA = 6
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+SKINS_CACHE = {}
+
+def carregar_skins_essenciais():
+    skins_para_cache = [
+        "loja-pt.png",
+        "loja-pt-CatKawaii.png",
+        "loja-pt-Cyberpunk.png",
+        "loja-pt-Praia.png",
+        "loja-pt-Gotico.png",
+        "loja-pt-Arcade.png",
+        "loja-en.png",
+        "loja-en-CatKawaii.png",
+        "loja-en-Cyberpunk.png",
+        "loja-en-Praia.png",
+        "loja-en-Gotico.png",
+        "loja-en-Arcade.png"
+    ]
+    
+    for nome_arquivo in skins_para_cache:
+        # 2. Identifica a pasta correta
+        pasta = "loja-pt-skin" if "pt" in nome_arquivo else "loja-en-skin"
+        
+        # 3. Monta o caminho completo usando a BASE_DIR que definimos acima
+        caminho = os.path.join(BASE_DIR, "img", pasta, nome_arquivo)
+        
+        if os.path.exists(caminho):
+            try:
+                SKINS_CACHE[nome_arquivo] = Image.open(caminho).convert("RGBA")
+                print(f"✅ Skin cacheada: {nome_arquivo}")
+            except Exception as e:
+                print(f"❌ Erro ao abrir {nome_arquivo}: {e}")
+        else:
+            print(f"⚠️ Arquivo não encontrado: {caminho}")
 
 async def autocomplete_itens(interaction: discord.Interaction, current: str):
     try:
@@ -207,34 +245,42 @@ def registrar(bot):
     @bot.command(name="loja")
     async def loja(ctx):
         guild_id = str(ctx.guild.id)
-        idioma   = await database.get_config(guild_id)
-        idioma   = idioma.get("idioma", "pt") if idioma else "pt"
-        itens    = await database.db_select("loja", {"guild_id": guild_id})
+        
+        # 1. Busca configurações básicas uma única vez
+        config = await database.get_config(guild_id)
+        idioma = config.get("idioma", "pt") if config else "pt"
+        itens  = await database.db_select("loja", {"guild_id": guild_id})
 
         if not itens:
             await ctx.send(await t(guild_id, "loja_vazia"))
             return
 
+        # 2. Prepara a paginação
         total_paginas = max(1, -(-len(itens) // SLOTS_POR_PAGINA))
-        pagina_atual  = [0]
+        pagina_atual  = [0] # Usamos lista para ser mutável dentro da View
 
-        skin_pt, skin_en = await get_skin_ativa(guild_id)
-        print(f"DEBUG SKIN: pt={skin_pt}, en={skin_en}")
-
+        # 3. Busca as skins ativas do servidor uma única vez aqui
         skin_pt, skin_en = await get_skin_ativa(guild_id)
 
         async def enviar_pagina(ctx_or_interaction, pagina):
+            """Função interna para gerar e enviar/editar a imagem da loja."""
+            # Geramos a imagem (o canvas já usa o cache se existir)[cite: 6]
             buffer = await gerar_loja_canvas(itens, pagina, total_paginas, idioma, skin_pt, skin_en)
+            
             arquivo = discord.File(fp=buffer, filename="loja.png")
-
             itens_pagina = itens[pagina * SLOTS_POR_PAGINA:(pagina + 1) * SLOTS_POR_PAGINA]
+            
+            # Criamos a View com os botões de compra e navegação
             view = LojaView(itens_pagina, itens, guild_id, pagina, total_paginas, pagina_atual, bot, enviar_pagina)
 
             if isinstance(ctx_or_interaction, discord.Interaction):
-                await ctx_or_interaction.response.edit_message(attachments=[arquivo], view=view)
+                # Se veio de um botão, editamos a mensagem original
+                await ctx_or_interaction.edit_original_response(attachments=[arquivo], view=view)
             else:
+                # Se veio do comando !loja, enviamos uma nova mensagem
                 await ctx_or_interaction.send(file=arquivo, view=view)
 
+        # 4. Chama a função pela primeira vez para abrir a página 0
         await enviar_pagina(ctx, 0)
 
 
@@ -342,6 +388,8 @@ class BotaoNavegar(Button):
         self.enviar_pagina = enviar_pagina
 
     async def callback(self, interaction: discord.Interaction):
+        await interaction.response.defer() 
+        
         self.pagina_atual[0] += self.direcao
         await self.enviar_pagina(interaction, self.pagina_atual[0])
 
@@ -366,3 +414,4 @@ class LojaView(View):
                 "▶", +1, pagina_atual, total_paginas,
                 disabled=(pagina >= total_paginas - 1), enviar_pagina=enviar_pagina, row=1
             ))
+

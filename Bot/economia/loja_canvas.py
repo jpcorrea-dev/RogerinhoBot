@@ -1,6 +1,7 @@
 import io
 import os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from economia.loja import SKINS_CACHE 
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -145,21 +146,28 @@ def carregar_icone(tipo: str, tamanho: tuple, valor: str = ""):
         fallback = Image.new("RGBA", tamanho, (60, 60, 80, 200))
         return fallback
 
-async def gerar_loja_canvas(itens: list, pagina: int, total_paginas: int, idioma: str = "pt", skin_pt: str = None, skin_en: str = None) -> io.BytesIO:
-    # Verifica o idioma e aplica a skin correspondente se ela existir; senão, usa o padrão
+async def gerar_loja_canvas(itens, pagina, total_paginas, idioma, skin_pt, skin_en):
+
+    # Define qual o nome do arquivo que deve ser usado
     if idioma == "pt":
         nome_fundo = skin_pt if skin_pt else "loja-pt.png"
     else:
         nome_fundo = skin_en if skin_en else "loja-en.png"
 
-    pasta_skin = f"loja-{idioma}-skin"
-    caminho_fundo = os.path.join(BASE_DIR, "img", pasta_skin, nome_fundo)
-
-    try:
-        fundo = Image.open(caminho_fundo).convert("RGBA")
-    except Exception as e:
-        print(f"⚠️ Fundo da loja não encontrado: {e}")
-        fundo = Image.new("RGBA", (1080, 1709), (30, 30, 30, 255))
+    # BUSCA NO CACHE PRIMEIRO
+    if nome_fundo in SKINS_CACHE:
+        fundo = SKINS_CACHE[nome_fundo].copy() # Importante: usar .copy()[cite: 4]
+        # print(f"🚀 [CACHE HIT] Usando {nome_fundo} da RAM")
+    else:
+        # FALLBACK: Abre do disco se não estiver no cache (ex: skin nova que você esqueceu de add)
+        pasta_skin = f"loja-{idioma}-skin"
+        caminho_fundo = os.path.join(BASE_DIR, "img", pasta_skin, nome_fundo)
+        try:
+            fundo = Image.open(caminho_fundo).convert("RGBA")
+            # Opcional: Adicionar ao cache agora para a próxima vez ser rápido
+            SKINS_CACHE[nome_fundo] = fundo.copy()
+        except Exception:
+            fundo = Image.new("RGBA", (1080, 1709), (30, 30, 30, 255))
 
     draw = ImageDraw.Draw(fundo)
 
