@@ -152,7 +152,8 @@ async def gerar_loja_canvas(itens: list, pagina: int, total_paginas: int, idioma
     else:
         nome_fundo = skin_en if skin_en else "loja-en.png"
 
-    caminho_fundo = os.path.join(BASE_DIR, "img", nome_fundo)
+    pasta_skin = f"loja-{idioma}-skin"
+    caminho_fundo = os.path.join(BASE_DIR, "img", pasta_skin, nome_fundo)
 
     try:
         fundo = Image.open(caminho_fundo).convert("RGBA")
