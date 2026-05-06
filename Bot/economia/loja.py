@@ -219,6 +219,9 @@ def registrar(bot):
         pagina_atual  = [0]
 
         skin_pt, skin_en = await get_skin_ativa(guild_id)
+        print(f"DEBUG SKIN: pt={skin_pt}, en={skin_en}")
+
+        skin_pt, skin_en = await get_skin_ativa(guild_id)
 
         async def enviar_pagina(ctx_or_interaction, pagina):
             buffer = await gerar_loja_canvas(itens, pagina, total_paginas, idioma, skin_pt, skin_en)
