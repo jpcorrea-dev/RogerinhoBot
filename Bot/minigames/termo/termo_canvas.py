@@ -46,18 +46,22 @@ def calcular_dimensoes(n_letras: int, n_tentativas: int = 6):
 
 def carregar_fonte(tamanho):
     caminhos = [
-        os.path.join(BASE_DIR, "fontes", "DejaVuSans-Bold.ttf"),
-        "arialbd.ttf",
-        "impact.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+        os.path.join(BASE_DIR, "fontes", "DejaVuSans-Bold.ttf"), # Caminho do seu projeto
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", # Linux (Discloud)
+        "arialbd.ttf", # Windows
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf" # Linux alternativo
     ]
+    
     for c in caminhos:
         try:
             return ImageFont.truetype(c, tamanho)
         except Exception:
             continue
-    return ImageFont.load_default()
+            
+    try:
+        return ImageFont.load_default(size=tamanho) 
+    except:
+        return ImageFont.load_default()
 
 def cor_estado(estado: str):
     if estado == "verde":   return COR_VERDE,   COR_VERDE
