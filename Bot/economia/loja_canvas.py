@@ -1,9 +1,30 @@
 import io
 import os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-from economia.loja import SKINS_CACHE 
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+SKINS_CACHE = {} 
+
+def carregar_skins_essenciais():
+    skins_para_cache = [
+        "loja-pt.png", "loja-pt-CatKawaii.png", "loja-pt-Cyberpunk.png",
+        "loja-pt-Praia.png", "loja-pt-Gotico.png", "loja-pt-Arcade.png",
+        "loja-en.png", "loja-en-CatKawaii.png", "loja-en-Cyberpunk.png",
+        "loja-en-Praia.png", "loja-en-Gotico.png", "loja-en-Arcade.png"
+    ]
+    
+    for nome_arquivo in skins_para_cache:
+        pasta = "loja-pt-skin" if "pt" in nome_arquivo else "loja-en-skin"
+        caminho = os.path.join(BASE_DIR, "img", pasta, nome_arquivo)
+        
+        if os.path.exists(caminho):
+            try:
+                SKINS_CACHE[nome_arquivo] = Image.open(caminho).convert("RGBA")
+                print(f"✅ Skin cacheada: {nome_arquivo}")
+            except Exception as e:
+                print(f"❌ Erro ao abrir {nome_arquivo}: {e}")
+
 
 SLOT_X1    = 145
 SLOT_X2    = 900
@@ -146,26 +167,20 @@ def carregar_icone(tipo: str, tamanho: tuple, valor: str = ""):
         fallback = Image.new("RGBA", tamanho, (60, 60, 80, 200))
         return fallback
 
-async def gerar_loja_canvas(itens, pagina, total_paginas, idioma, skin_pt, skin_en):
 
-    # Define qual o nome do arquivo que deve ser usado
+async def gerar_loja_canvas(itens, pagina, total_paginas, idioma, skin_pt, skin_en):
     if idioma == "pt":
         nome_fundo = skin_pt if skin_pt else "loja-pt.png"
     else:
         nome_fundo = skin_en if skin_en else "loja-en.png"
 
-    # BUSCA NO CACHE PRIMEIRO
     if nome_fundo in SKINS_CACHE:
-        fundo = SKINS_CACHE[nome_fundo].copy() # Importante: usar .copy()[cite: 4]
-        # print(f"🚀 [CACHE HIT] Usando {nome_fundo} da RAM")
+        fundo = SKINS_CACHE[nome_fundo].copy()
     else:
-        # FALLBACK: Abre do disco se não estiver no cache (ex: skin nova que você esqueceu de add)
         pasta_skin = f"loja-{idioma}-skin"
         caminho_fundo = os.path.join(BASE_DIR, "img", pasta_skin, nome_fundo)
         try:
             fundo = Image.open(caminho_fundo).convert("RGBA")
-            # Opcional: Adicionar ao cache agora para a próxima vez ser rápido
-            SKINS_CACHE[nome_fundo] = fundo.copy()
         except Exception:
             fundo = Image.new("RGBA", (1080, 1709), (30, 30, 30, 255))
 

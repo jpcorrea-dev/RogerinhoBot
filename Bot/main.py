@@ -26,7 +26,7 @@ import eventos.gartic     as ev_gartic
 import eventos.servidor   as ev_servidor
 import comandos.config_gartic as cmd_gartic
 import comandos.skin_loja     as cmd_skin
-from economia.loja import carregar_skins_essenciais
+from economia.loja_canvas import carregar_skins_essenciais
 from minigames.impostor.jogo import iniciar_jogo, LobbyView, criar_embed_lobby
 from minigames.termo.termo import registrar as registrar_termo
 from economia.moedas import adicionar_coins, COINS_MINIGAME, get_ou_criar_carteira

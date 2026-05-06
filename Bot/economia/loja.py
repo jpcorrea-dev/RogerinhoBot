@@ -8,7 +8,7 @@ from discord.ui import View, Button
 import database
 from i18n import t
 from economia.moedas import get_ou_criar_carteira
-from economia.loja_canvas import gerar_loja_canvas
+from economia.loja_canvas import gerar_loja_canvas, carregar_skins_essenciais
 from comandos.skin_loja import get_skin_ativa
 
 NOME_MAX_CHARS = 25
