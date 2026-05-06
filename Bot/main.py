@@ -211,7 +211,12 @@ async def on_ready():
     except Exception as e:
         print(f"❌ Erro ao sincronizar: {e}")
 
-    carregar_skins_essenciais() 
+    try:
+        carregar_skins_essenciais() 
+        print(f"✅ Cache de skins carregado com sucesso!")
+    except Exception as e:
+        print(f"❌ Erro ao carregar cache de skins: {e}")
+
     print(f"✅ {bot.user} pronto e cacheado!")
 
 bot.run(os.getenv("DISCORD_TOKEN"))
