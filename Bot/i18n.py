@@ -25,10 +25,10 @@ TEXTOS = {
         "ajuda_economia_valor": "`r!perfil` - Veja seu perfil.\n`r!trabalhar` - Ganhe Roger Coins.\n`r!loja` - Veja a loja do servidor.\n`r!missoes` - Veja suas missões diárias.",
         "ajuda_premium_nome": "👑 Rogerinho Pro (Premium)",
         "ajuda_premium_valor": 
-        "/skin-loja - Altera o visual da loja.\n"
-        "/config-gartic ativar - Ativa a contagem de pontos do Gartic .\n"
-        "/config-gartic canal - Define em qual canal o Gartic será monitorado .\n"
-        "/config-gartic desativar - Desativa a contagem de pontos do Gartic.\n"
+        "`/skin-loja` - Altera o visual da loja.\n"
+        "`/config-gartic ativar` - Ativa a contagem de pontos do Gartic .\n"
+        "`/config-gartic canal` - Define em qual canal o Gartic será monitorado .\n"
+        "`/config-gartic desativar` - Desativa a contagem de pontos do Gartic.\n"
         "`r!set-pts @nome valor` - Dá ou tira pontos.\n"
         "`r!resetar` - Apaga a pontuação de todos.",
         "ajuda_rodape": "Solicitado por {nome}",
