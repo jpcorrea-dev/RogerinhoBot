@@ -7,7 +7,7 @@ def registrar(bot):
 
     gartic_group = app_commands.Group(name="config-gartic", description="Configurações do Gartic (Pro)")
 
-    @gartic_group.command(name="ativar", description="Ativa a contagem de pontos do Gartic")
+    @gartic_group.command(name="ativar", description="Ativa a contagem de pontos do Gartic (Pro)")
     @app_commands.checks.has_permissions(administrator=True)
     async def gartic_ativar(interaction: discord.Interaction):
         guild_id = str(interaction.guild_id)
@@ -21,7 +21,7 @@ def registrar(bot):
             {"guild_id": guild_id, "gartic_ativo": True}, upsert=True)
         await interaction.response.send_message("✅ Contagem do Gartic **ativada**!", ephemeral=True)
 
-    @gartic_group.command(name="desativar", description="Desativa a contagem de pontos do Gartic")
+    @gartic_group.command(name="desativar", description="Desativa a contagem de pontos do Gartic (Pro)")
     @app_commands.checks.has_permissions(administrator=True)
     async def gartic_desativar(interaction: discord.Interaction):
         guild_id = str(interaction.guild_id)
@@ -35,7 +35,7 @@ def registrar(bot):
             {"guild_id": guild_id, "gartic_ativo": False}, upsert=True)
         await interaction.response.send_message("✅ Contagem do Gartic **desativada**!", ephemeral=True)
 
-    @gartic_group.command(name="canal", description="Define em qual canal o Gartic será monitorado (deixe vazio para todos)")
+    @gartic_group.command(name="canal", description="Define em qual canal o Gartic será monitorado (deixe vazio para todos) (Pro)")
     @app_commands.describe(canal="Canal a monitorar (deixe vazio para monitorar todos)")
     @app_commands.checks.has_permissions(administrator=True)
     async def gartic_canal(interaction: discord.Interaction, canal: discord.TextChannel = None):

@@ -14,15 +14,28 @@ TEXTOS = {
         "rank_config_ok": "✅ **Canal de Ranking definido para:** {mencao}",
         "def_ok": "✅ Placar de **{nome}** definido para **{pontos}** pontos!",
         "pts_ok": "✅ Ajustado: **{sinal}{qtd}** pontos para **{nome}**!",
+        #ajuda
         "ajuda_titulo": "📖 Guia do Rogerinho V2.0.0",
         "ajuda_desc": "Aqui estão as ordens que eu obedeço:",
         "ajuda_rank_nome": "🏆 Sistema de Ranking",
-        "ajuda_rank_valor": "`r!set-ranking` - Define canal do Hall da Fama.\n`r!set-pts @nome valor` - Dá ou tira pontos.\n`r!set-def @nome valor` - Define a pontuação.\n`r!resetar` - Apaga a pontuação de todos.",
+        "ajuda_rank_valor": "`r!set-ranking` - Define canal do Hall da Fama.\n",
         "ajuda_promo_nome": "🎮 Promoções",
         "ajuda_promo_valor": "`r!set-steam` - Ofertas da Steam.\n`r!set-epic` - Jogos grátis da Epic.\n`r!set-all` - Configura os dois.",
         "ajuda_economia_nome": "🪙 Economia",
         "ajuda_economia_valor": "`r!perfil` - Veja seu perfil.\n`r!trabalhar` - Ganhe Roger Coins.\n`r!loja` - Veja a loja do servidor.\n`r!missoes` - Veja suas missões diárias.",
+        "ajuda_premium_nome": "👑 Rogerinho Pro (Premium)",
+        "ajuda_premium_valor": (
+        "```fix\n"
+        "/skin-loja - Altera o visual da loja.\n"
+        "/config-gartic ativar - Ativa a contagem de pontos do Gartic .\n"
+        "/config-gartic canal - Define em qual canal o Gartic será monitorado .\n"
+        "/config-gartic desativar - Desativa a contagem de pontos do Gartic.\n"
+        "`r!set-pts @nome valor` - Dá ou tira pontos.\n"
+        "`r!resetar` - Apaga a pontuação de todos."
+         "```"
+),
         "ajuda_rodape": "Solicitado por {nome}",
+        #--
         "hall_titulo": "🏆 HALL DA FAMA 🏆",
         "hall_desc": "*O pódio dos que mais jogam e menos estudam...*",
         "hall_rodape": "Rogerinho -- V2.0.0",
