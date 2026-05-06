@@ -145,8 +145,13 @@ def carregar_icone(tipo: str, tamanho: tuple, valor: str = ""):
         fallback = Image.new("RGBA", tamanho, (60, 60, 80, 200))
         return fallback
 
-async def gerar_loja_canvas(itens: list, pagina: int, total_paginas: int, idioma: str = "pt") -> io.BytesIO:
-    nome_fundo    = "loja-pt.png" if idioma == "pt" else "loja-en.png"
+async def gerar_loja_canvas(itens: list, pagina: int, total_paginas: int, idioma: str = "pt", skin_pt: str = None, skin_en: str = None) -> io.BytesIO:
+    # Verifica o idioma e aplica a skin correspondente se ela existir; senão, usa o padrão
+    if idioma == "pt":
+        nome_fundo = skin_pt if skin_pt else "loja-pt.png"
+    else:
+        nome_fundo = skin_en if skin_en else "loja-en.png"
+
     caminho_fundo = os.path.join(BASE_DIR, "img", nome_fundo)
 
     try:
