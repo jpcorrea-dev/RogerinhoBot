@@ -2,7 +2,7 @@ import io
 import os
 from PIL import Image, ImageDraw, ImageFont
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # ── Cores ─────────────────────────────────────────────────────────────────────
 COR_FUNDO        = (18,  18,  19)
@@ -45,23 +45,18 @@ def calcular_dimensoes(n_letras: int, n_tentativas: int = 6):
     return largura, altura, cel, gap, pad
 
 def carregar_fonte(tamanho):
-    caminhos = [
-        os.path.join(BASE_DIR, "fontes", "DejaVuSans-Bold.ttf"), # Caminho do seu projeto
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", # Linux (Discloud)
-        "arialbd.ttf", # Windows
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf" # Linux alternativo
-    ]
+
+    caminho_fonte = os.path.join(BASE_DIR, "fontes", "DejaVuSans-Bold.ttf")
     
-    for c in caminhos:
-        try:
-            return ImageFont.truetype(c, tamanho)
-        except Exception:
-            continue
-            
     try:
-        return ImageFont.load_default(size=tamanho) 
-    except:
-        return ImageFont.load_default()
+        return ImageFont.truetype(caminho_fonte, tamanho)
+    except Exception as e:
+        print(f"Erro ao carregar fonte local: {e}")
+        # Caso falhe, tenta o caminho absoluto padrão do Linux (Discloud)
+        try:
+            return ImageFont.truetype("/home/user_discloud/Bot/fontes/DejaVuSans-Bold.ttf", tamanho)
+        except:
+            return ImageFont.load_default()
 
 def cor_estado(estado: str):
     if estado == "verde":   return COR_VERDE,   COR_VERDE
