@@ -14,6 +14,7 @@ def registrar(bot):
         if not await verificar_premium(guild_id):
             await interaction.response.send_message(
                 "👑 `/config-gartic` é exclusivo do **Rogerinho Pro**!\nVeja os planos em: https://rogerinho-bot.vercel.app/#precos",
+                ephemeral=True
             )
             return
         await database.db_insert("config_canais",

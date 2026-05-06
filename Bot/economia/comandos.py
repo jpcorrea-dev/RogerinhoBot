@@ -21,7 +21,7 @@ def registrar(bot):
     async def ajustar_pontos(ctx, membro: commands.MemberConverter, quantidade: int):
         guild_id = str(ctx.guild.id)
         if not await verificar_premium(guild_id):
-            await ctx.send("👑 Este comando é exclusivo do **Rogerinho Pro**!\nVeja os planos em: rogerinhobot.com.br/#precos")
+            await ctx.send("👑 Este comando é exclusivo do **Rogerinho Pro**!\nVeja os planos em: https://rogerinho-bot.vercel.app/#precos")
             return
         user_id = str(membro.id)
         nome    = membro.display_name
@@ -39,7 +39,7 @@ def registrar(bot):
     async def resetar(ctx):
         guild_id = str(ctx.guild.id)
         if not await verificar_premium(guild_id):
-            await ctx.send("👑 Este comando é exclusivo do **Rogerinho Pro**!\nVeja os planos em: rogerinhobot.com.br/#precos")
+            await ctx.send("👑 Este comando é exclusivo do **Rogerinho Pro**!\nVeja os planos em: https://rogerinho-bot.vercel.app/#precos")
             return
         await database.db_delete("ranking", {"id_servidor": guild_id})
         await ctx.send(await t(guild_id, "rank_resetado"))

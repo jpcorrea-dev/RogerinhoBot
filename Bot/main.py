@@ -25,6 +25,7 @@ import promocoes.comandos as promo_cmds
 import eventos.gartic     as ev_gartic
 import eventos.servidor   as ev_servidor
 import comandos.config_gartic as cmd_gartic
+import comandos.skin_loja     as cmd_skin
 from minigames.impostor.jogo import iniciar_jogo, LobbyView, criar_embed_lobby
 from minigames.termo.termo import registrar as registrar_termo
 from economia.moedas import adicionar_coins, COINS_MINIGAME, get_ou_criar_carteira
@@ -52,6 +53,7 @@ promo_cmds.registrar(bot)
 ev_gartic.registrar(bot)
 ev_servidor.registrar(bot)
 cmd_gartic.registrar(bot)
+cmd_skin.registrar(bot)
 registrar_termo(bot)
 
 # ── Task: limpar partidas antigas ─────────────────────────────────────────────

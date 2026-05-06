@@ -7,6 +7,7 @@ import database
 from i18n import t
 from economia.moedas import get_ou_criar_carteira
 from economia.loja_canvas import gerar_loja_canvas
+from comandos.skin_loja import get_skin_ativa
 
 NOME_MAX_CHARS = 25
 SLOTS_POR_PAGINA = 6
@@ -217,8 +218,10 @@ def registrar(bot):
         total_paginas = max(1, -(-len(itens) // SLOTS_POR_PAGINA))
         pagina_atual  = [0]
 
+        skin_pt, skin_en = await get_skin_ativa(guild_id)
+
         async def enviar_pagina(ctx_or_interaction, pagina):
-            buffer = await gerar_loja_canvas(itens, pagina, total_paginas, idioma)
+            buffer = await gerar_loja_canvas(itens, pagina, total_paginas, idioma, skin_pt, skin_en)
             arquivo = discord.File(fp=buffer, filename="loja.png")
 
             itens_pagina = itens[pagina * SLOTS_POR_PAGINA:(pagina + 1) * SLOTS_POR_PAGINA]

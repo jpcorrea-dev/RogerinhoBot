@@ -76,7 +76,6 @@ def registrar_tasks(bot):
                     )
                     
                     if bloqueado:
-                        print(f"🔞 Jogo bloqueado (ID {id_app}): {data.get('name')}")
                         continue
                     # ---------------------------------
                     
