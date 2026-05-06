@@ -261,10 +261,17 @@ async def gerar_loja_canvas(itens, pagina, total_paginas, idioma, skin_pt, skin_
             anchor="mm"
         )
 
-    fundo_solido = Image.new("RGB", fundo.size, (20, 20, 25)) 
+    COR_DISCORD = (49, 51, 56) 
+    
+    fundo_solido = Image.new("RGB", fundo.size, COR_DISCORD)
     fundo_solido.paste(fundo, (0, 0), fundo)
 
+    largura, altura = fundo_solido.size
+    novo_tamanho = (int(largura * 0.7), int(altura * 0.7))
+    fundo_final = fundo_solido.resize(novo_tamanho, Image.LANCZOS)
+
     buffer = io.BytesIO()
-    fundo_solido.save(buffer, format="JPEG", quality=50)
+    fundo_final.save(buffer, format="JPEG", quality=80)
     buffer.seek(0)
+    
     return buffer
