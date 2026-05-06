@@ -5,6 +5,7 @@ from discord.ui import View, Button
 from i18n import t
 from config import banco
 from minigames.impostor.canvas import gerar_imagem_vitoria_final
+import database
 
 # ── Views ─────────────────────────────────────────────────────────────────────
 
@@ -167,12 +168,14 @@ async def iniciar_jogo(canal, jogadores, guild_id):
             color=0x808080))
         return
 
-    fundo_arquivo = "INOCENTES.png" if int(vencedor_voto_id) == impostor.id else "IMPOSTOR.png"
-    cor_embed     = 0x00FF00 if fundo_arquivo == "INOCENTES.png" else 0xFF0000
+    vitoria_inocentes = int(vencedor_voto_id) == impostor.id
+    cor_embed         = 0x00FF00 if vitoria_inocentes else 0xFF0000
+    config            = await database.get_config(guild_id)
+    idioma_atual      = config.get("idioma", "pt") if config else "pt"
 
-    buffer = await gerar_imagem_vitoria_final(jogadores, impostor, fundo_arquivo)
+    buffer = await gerar_imagem_vitoria_final(jogadores, impostor, vitoria_inocentes, idioma_atual)
     if buffer is None:
-        resultado_txt = t(guild_id,"tripulantes_venceram") if fundo_arquivo == "INOCENTES.png" else t(guild_id,"impostor_escapou")
+        resultado_txt = t(guild_id,"tripulantes_venceram") if vitoria_inocentes else t(guild_id,"impostor_escapou")
         await canal.send(
             f"**{t(guild_id,'palavra_era').format(palavra=palavra.upper())}**\n\n"
             f"{resultado_txt}\n\n"

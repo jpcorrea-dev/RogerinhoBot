@@ -267,7 +267,7 @@ def registrar(bot):
             # Geramos a imagem (o canvas já usa o cache se existir)[cite: 6]
             buffer = await gerar_loja_canvas(itens, pagina, total_paginas, idioma, skin_pt, skin_en)
             
-            arquivo = discord.File(fp=buffer, filename="loja.png")
+            arquivo = discord.File(fp=buffer, filename="loja.jpg")
             itens_pagina = itens[pagina * SLOTS_POR_PAGINA:(pagina + 1) * SLOTS_POR_PAGINA]
             
             # Criamos a View com os botões de compra e navegação

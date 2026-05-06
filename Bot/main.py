@@ -199,6 +199,7 @@ async def comando_ativar_premium(ctx, guild_id: str = None, dias: int = 30):
 async def on_ready():
     await database.init_db()
     print("✅ Rogerinho Online v2.0.0!")
+    carregar_skins_essenciais() 
     if not bot.verificar_promos_pagas.is_running():       bot.verificar_promos_pagas.start()
     if not bot.verificar_epic_gratis.is_running():        bot.verificar_epic_gratis.start()
     if not bot.check_voz.is_running():                    bot.check_voz.start()
@@ -211,12 +212,5 @@ async def on_ready():
     except Exception as e:
         print(f"❌ Erro ao sincronizar: {e}")
 
-    try:
-        carregar_skins_essenciais() 
-        print(f"✅ Cache de skins carregado com sucesso!")
-    except Exception as e:
-        print(f"❌ Erro ao carregar cache de skins: {e}")
-
-    print(f"✅ {bot.user} pronto e cacheado!")
 
 bot.run(os.getenv("DISCORD_TOKEN"))
