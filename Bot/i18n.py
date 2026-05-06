@@ -14,25 +14,34 @@ TEXTOS = {
         "rank_config_ok": "✅ **Canal de Ranking definido para:** {mencao}",
         "def_ok": "✅ Placar de **{nome}** definido para **{pontos}** pontos!",
         "pts_ok": "✅ Ajustado: **{sinal}{qtd}** pontos para **{nome}**!",
-        #ajuda
-        "ajuda_titulo": "📖 Guia do Rogerinho V2.0.0",
-        "ajuda_desc": "Aqui estão as ordens que eu obedeço:",
+# --- SEÇÃO DE AJUDA ---
+        "ajuda_menu_placeholder": "Escolha uma categoria...",
+        "ajuda_home_titulo": "📖 Central de Ajuda do Rogerinho",
+        "ajuda_home_desc": "Olá! Eu sou o Rogerinho. Use o menu abaixo para navegar entre as minhas funcionalidades.",
+        
         "ajuda_rank_nome": "🏆 Sistema de Ranking",
-        "ajuda_rank_valor": "`r!set-ranking` - Define canal do Hall da Fama.\n",
+        "ajuda_rank_valor": "`r!set-ranking` - Define canal do Hall da Fama.",
+
         "ajuda_promo_nome": "🎮 Promoções",
         "ajuda_promo_valor": "`r!set-steam` - Ofertas da Steam.\n`r!set-epic` - Jogos grátis da Epic.\n`r!set-all` - Configura os dois.",
+
         "ajuda_economia_nome": "🪙 Economia",
         "ajuda_economia_valor": "`r!perfil` - Veja seu perfil.\n`r!trabalhar` - Ganhe Roger Coins.\n`r!loja` - Veja a loja do servidor.\n`r!missoes` - Veja suas missões diárias.",
+
         "ajuda_premium_nome": "👑 Rogerinho Pro (Premium)",
-        "ajuda_premium_valor": 
-        "`/skin-loja` - Altera o visual da loja.\n"
-        "`/config-gartic ativar` - Ativa a contagem de pontos do Gartic .\n"
-        "`/config-gartic canal` - Define em qual canal o Gartic será monitorado .\n"
-        "`/config-gartic desativar` - Desativa a contagem de pontos do Gartic.\n"
-        "`r!set-pts @nome valor` - Dá ou tira pontos.\n"
-        "`r!resetar` - Apaga a pontuação de todos.",
+        "ajuda_premium_valor": (
+            "```fix\n"
+            "/skin-loja - Altera o visual da loja.\n"
+            "/config-gartic ativar - Ativa contagem Gartic.\n"
+            "/config-gartic canal - Define canal do Gartic.\n"
+            "/config-gartic desativar - Desativa Gartic.\n"
+            "r!set-pts @nome valor - Dá ou tira pontos.\n"
+            "r!resetar - Apaga a pontuação de todos.\n"
+            "```"
+        ),
+        
         "ajuda_rodape": "Solicitado por {nome}",
-        #--
+        # ----------------------
         "hall_titulo": "🏆 HALL DA FAMA 🏆",
         "hall_desc": "*O pódio dos que mais jogam e menos estudam...*",
         "hall_rodape": "Rogerinho -- V2.0.0",
@@ -115,15 +124,35 @@ TEXTOS = {
         "rank_config_ok": "✅ **Ranking Channel set to:** {mencao}",
         "def_ok": "✅ **{nome}**'s score set to **{pontos}** points!",
         "pts_ok": "✅ Adjusted: **{sinal}{qtd}** points for **{nome}**!",
-        "ajuda_titulo": "📖 Rogerinho's Guide V2.0.0",
-        "ajuda_desc": "Here are the commands I obey:",
+
+# --- HELP SECTION (EN) ---
+        "ajuda_menu_placeholder": "Choose a category...",
+        "ajuda_home_titulo": "📖 Rogerinho's Help Center",
+        "ajuda_home_desc": "Hello! I'm Rogerinho. Use the menu below to navigate through my features.",
+        
         "ajuda_rank_nome": "🏆 Ranking System",
-        "ajuda_rank_valor": "`r!set-ranking` - Sets Hall of Fame channel.\n`r!set-pts @name value` - Add or remove points.\n`r!set-def @name value` - Set exact score.\n`r!resetar` - Wipes everyone's score.",
+        "ajuda_rank_valor": "`r!set-ranking` - Set Hall of Fame channel.",
+
         "ajuda_promo_nome": "🎮 Promotions",
-        "ajuda_promo_valor": "`r!set-steam` - Steam offers.\n`r!set-epic` - Free Epic games.\n`r!set-all` - Sets both.",
+        "ajuda_promo_valor": "`r!set-steam` - Steam offers.\n`r!set-epic` - Epic free games.\n`r!set-all` - Configures both.",
+
         "ajuda_economia_nome": "🪙 Economy",
-        "ajuda_economia_valor": "`r!perfil` - View your profile.\n`r!trabalhar` - Earn Roger Coins.\n`r!loja` - View the server shop.\n`r!missoes` - View your daily missions.",
+        "ajuda_economia_valor": "`r!profile` - Check your profile.\n`r!work` - Earn Roger Coins.\n`r!shop` - See server shop.\n`r!missions` - Check your daily missions.",
+
+        "ajuda_premium_nome": "👑 Rogerinho Pro (Premium)",
+        "ajuda_premium_valor": (
+            "```fix\n"
+            "/skin-loja - Change shop appearance.\n"
+            "/config-gartic activate - Enable Gartic scoring.\n"
+            "/config-gartic channel - Set Gartic monitor channel.\n"
+            "/config-gartic deactivate - Disable Gartic scoring.\n"
+            "r!set-pts @name value - Add or remove points.\n"
+            "r!reset - Clear all scores.\n"
+            "```"
+        ),
+        
         "ajuda_rodape": "Requested by {nome}",
+        # --------------------------
         "hall_titulo": "🏆 HALL OF FAME 🏆",
         "hall_desc": "*The podium for those who play the most and study the least...*",
         "hall_rodape": "Rogerinho -- V2.0.0",
