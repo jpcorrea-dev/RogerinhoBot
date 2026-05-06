@@ -3,6 +3,7 @@ from discord import app_commands
 import database
 from economia.premium import verificar_premium
 
+
 # Skins disponíveis — (nome_display, arquivo_pt, arquivo_en)
 SKINS = [
     ("🏪 Padrão",     "loja-pt.png",          "loja-en.png"),
@@ -15,13 +16,18 @@ SKINS = [
 
 async def get_skin_ativa(guild_id: str) -> tuple:
     """Retorna (arquivo_pt, arquivo_en) da skin ativa."""
-    config = await database.get_config(guild_id)
-    skin   = config.get("skin_loja") if config else None
+    # Busca os dados na tabela correta do seu print
+    rows = await database.db_select("config_canais", {"guild_id": str(guild_id)})
+    skin = rows[0].get("skin") if rows else None
+    
     if not skin:
         return "loja-pt.png", "loja-en.png"
+    
+    # Compara o valor do banco com a lista de SKINS
     for _, pt, en in SKINS:
         if pt == skin:
             return pt, en
+            
     return "loja-pt.png", "loja-en.png"
 
 def registrar(bot):
@@ -62,12 +68,12 @@ class SkinButton(discord.ui.Button):
         self.guild_id   = guild_id
 
     async def callback(self, interaction: discord.Interaction):
+        # Atualiza a coluna 'skin' na tabela 'config_canais'
         await database.db_insert("config_canais",
-            {"guild_id": self.guild_id, "skin_loja": self.arquivo_pt}, upsert=True)
+            {"guild_id": self.guild_id, "skin": self.arquivo_pt}, upsert=True)
         await interaction.response.send_message(
             f"✅ Skin alterada para **{self.label}**!", ephemeral=True
         )
-
 
 class SkinView(discord.ui.View):
     def __init__(self, guild_id: str, atual: str):
