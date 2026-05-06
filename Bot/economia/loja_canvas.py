@@ -21,7 +21,6 @@ def carregar_skins_essenciais():
         if os.path.exists(caminho):
             try:
                 SKINS_CACHE[nome_arquivo] = Image.open(caminho).convert("RGBA")
-                print(f"✅ Skin cacheada: {nome_arquivo}")
             except Exception as e:
                 print(f"❌ Erro ao abrir {nome_arquivo}: {e}")
 
@@ -260,20 +259,19 @@ async def gerar_loja_canvas(itens, pagina, total_paginas, idioma, skin_pt, skin_
             font=fonte_preco,
             anchor="mm"
         )
+        
+    COR_DISCORD_FINAL = (28, 29, 32) 
 
-    COR_DISCORD_DEEP = (30, 31, 34) 
-    
-    fundo_solido = Image.new("RGB", fundo.size, COR_DISCORD_DEEP)
+    fundo_solido = Image.new("RGB", fundo.size, COR_DISCORD_FINAL)
     fundo_solido.paste(fundo, (0, 0), fundo)
 
     largura_orig, altura_orig = fundo_solido.size
-    nova_alt = 800
+    nova_alt = 700
     nova_larg = int((nova_alt / altura_orig) * largura_orig)
-    
     fundo_final = fundo_solido.resize((nova_larg, nova_alt), Image.LANCZOS)
 
     buffer = io.BytesIO()
-    fundo_final.save(buffer, format="JPEG", quality=75, optimize=True)
+    fundo_final.save(buffer, format="JPEG", quality=80, optimize=True, progressive=True)
     buffer.seek(0)
     
     return buffer
