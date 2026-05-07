@@ -4,3 +4,4 @@ aiohttp
 asyncpg
 python-dotenv
 stripe
+flask

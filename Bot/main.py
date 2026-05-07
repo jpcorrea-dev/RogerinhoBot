@@ -6,6 +6,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dotenv import load_dotenv
 load_dotenv()
 
+from threading import Thread
+from flask import Flask, request, jsonify
+app = Flask(__name__)
+
 import discord
 from discord.ext import commands, tasks
 from discord import app_commands
@@ -232,6 +236,34 @@ async def comando_ativar_premium(ctx, guild_id: str = None, dias: int = 30):
         await ctx.send(f"✅ **Premium Ativado!**\nServidor: `{alvo_id}`\nDuração: `{dias} dias`.")
     except Exception as e:
         await ctx.send(f"❌ Erro ao ativar: {e}")
+
+# --- LOGICA DO WEBHOOK (COLOQUE ANTES DO ON_READY) ---
+@app.route('/webhook', methods=['POST'])
+def stripe_webhook():
+    payload = request.data
+    sig_header = request.headers.get('STRIPE_SIGNATURE')
+    try:
+        event = stripe.Webhook.construct_event(
+            payload, sig_header, os.getenv("STRIPE_WEBHOOK_SECRET")
+        )
+        if event['type'] == 'checkout.session.completed':
+            session = event['data']['object']
+            guild_id = session.get('metadata', {}).get('guild_id')
+            if guild_id:
+                # Aqui usamos o loop do bot para rodar a função assíncrona com segurança
+                bot.loop.create_task(ativar_premium(guild_id, dias=30))
+                print(f"✅ Webhook: Premium ativado para {guild_id}")
+        return jsonify(success=True), 200
+    except Exception as e:
+        print(f"❌ Erro Webhook: {e}")
+        return jsonify(success=False), 400
+
+def run_webhook():
+    # Roda o Flask na porta 8080 exigida pela Discloud
+    app.run(host='0.0.0.0', port=8080)
+
+# Inicia o Webhook em paralelo ao Bot
+Thread(target=run_webhook).start()
 
 # ── on_ready ──────────────────────────────────────────────────────────────────
 @bot.event
