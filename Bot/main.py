@@ -75,6 +75,31 @@ async def limpar_partidas():
     except Exception as e:
         print(f"Erro limpar_partidas: {e}")
 
+# ── Assinatura do Premium ─────────────────────────────────────────────
+
+@bot.tree.command(name="premium", description="Adquira o Rogerinho Pro para este servidor")
+async def premium(interaction: discord.Interaction):
+    guild_id = interaction.guild_id
+    # Link direto para a sua sessão de preços com o ID do servidor
+    url_checkout = f"https://rogerinho-bot.vercel.app/#precos?guild_id={guild_id}"
+    
+    embed = discord.Embed(
+        title="👑 Torne-se Rogerinho Pro",
+        description=(
+            "Leve o seu servidor para o próximo nível com:\n"
+            "• Contagem do Gartic Configuráveis\n"
+            "• Logs avançados e comandos exclusivos\n"
+            "• Suporte prioritário"
+        ),
+        color=0xFFD700 # Cor Dourada
+    )
+    
+    view = discord.ui.View()
+    botao = discord.ui.Button(label="Assinar Agora", url=url_checkout)
+    view.add_item(botao)
+
+    await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+
 # ── Task: expirar cargos temporários ─────────────────────────────────────────
 @tasks.loop(minutes=10)
 async def check_itens_expirados():
