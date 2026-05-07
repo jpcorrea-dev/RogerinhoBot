@@ -22,7 +22,7 @@ TEXTOS = {
         "ajuda_rank_nome": "🏆 Sistema de Ranking",
         "ajuda_rank_valor": "`r!set-ranking` - Define canal do Hall da Fama.",
 
-        "ajuda_promo_nome": "🎮 Promoções",
+        "ajuda_promo_nome": "💰 Promoções",
         "ajuda_promo_valor": "`r!set-steam` - Ofertas da Steam.\n`r!set-epic` - Jogos grátis da Epic.\n`r!set-all` - Configura os dois.",
 
         "ajuda_economia_nome": "🪙 Economia",
@@ -30,6 +30,9 @@ TEXTOS = {
         
         "ajuda_config_nome": "⚙️ Configurações",
         "ajuda_config_valor": "`/status` - Vê o estado atual do bot.\n`/idioma` - Altera a língua do bot.",
+
+        "ajuda_mini_nome": "🎮 Diversão e Minigames",
+        "ajuda_mini_valor": "`/iniciar` - Inicia um jogo.\n`r!termo X ` - Jogo de palavras.",
 
         "ajuda_premium_titulo": "👑 Rogerinho Pro",
         "ajuda_premium_desc": "Use `/premium` para assinar e desbloquear o potencial máximo!",
@@ -137,7 +140,7 @@ TEXTOS = {
         "ajuda_rank_nome": "🏆 Ranking System",
         "ajuda_rank_valor": "`r!set-ranking` - Set Hall of Fame channel.",
 
-        "ajuda_promo_nome": "🎮 Promotions",
+        "ajuda_promo_nome": "💰 Promotions",
         "ajuda_promo_valor": "`r!set-steam` - Steam offers.\n`r!set-epic` - Epic free games.\n`r!set-all` - Configures both.",
 
         "ajuda_economia_nome": "🪙 Economy",
@@ -145,6 +148,9 @@ TEXTOS = {
 
         "ajuda_config_nome": "⚙️ Settings",
         "ajuda_config_valor": "`/status` - Check bot status.\n`/idioma` - Change bot language.",
+
+        "ajuda_mini_nome": "🎮 Fun and Minigames",
+        "ajuda_mini_valor": "`/start` - Start a game.\n`r!wordle X` - Word guessing game.",
 
         "ajuda_premium_titulo": "👑 Rogerinho Pro",
         "ajuda_premium_desc": "Use `/premium` to subscribe and unlock full potential!",
@@ -162,12 +168,6 @@ TEXTOS = {
         "`r!set-pts @name value` - Add or remove points.\n"
         "`r!reset` - Clear all scores."
         ),
-
-        "ajuda_config_titulo": "⚙️ Configurações do Servidor",
-        "ajuda_config_desc": "`/idioma` - Muda a língua do bot.\n`/status` - Mostra as configurações atual.",
-
-        "ajuda_mini_titulo": "🎮 Diversão e Minigames",
-        "ajuda_mini_desc": "`/iniciar` - Inicia um jogo (escolher modo).\n`r!termo X` - Acerte a palavra.",
         
         "ajuda_rodape": "Requested by {nome}",
         # --------------------------
