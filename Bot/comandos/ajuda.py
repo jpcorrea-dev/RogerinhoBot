@@ -19,10 +19,10 @@ class AjudaSelect(discord.ui.Select):
         self.guild_id = guild_id
         options = [
             discord.SelectOption(label="Início", emoji="🏠", value="home"),
-            discord.SelectOption(label="Configuração", value="config",emoji="⚙️"),
-            discord.SelectOption(label="Minigames",value="minigames",emoji="🎮"),
+            discord.SelectOption(label="Configuração",emoji="⚙️", value="config"),
+            discord.SelectOption(label="Minigames",emoji="🎮", value="minigames"),
             discord.SelectOption(label="Ranking", emoji="🏆", value="rank"),
-            discord.SelectOption(label="Promoções", emoji="💰​", value="promo"),
+            discord.SelectOption(label="Promoções", emoji="💰", value="promo"),
             discord.SelectOption(label="Economia", emoji="🪙", value="economia"),
             discord.SelectOption(label="Premium", emoji="👑", value="premium"),
         ]
@@ -50,12 +50,12 @@ class AjudaSelect(discord.ui.Select):
             embed.description = await t(self.guild_id, "ajuda_economia_valor")
 
         elif self.values[0] == "config":
-            embed.title = await t(self.guild_id, "ajuda_config_titulo")
-            embed.description = await t(self.guild_id,"ajuda_config_desc")
+            embed.title = await t(self.guild_id, "ajuda_config_nome")
+            embed.description = await t(self.guild_id, "ajuda_config_valor") 
 
         elif self.values[0] == "minigames":
-            embed.title = await t(self.guild_id, "ajuda_mini_titulo")
-            embed.description = await t(self.guild_id, "ajuda_mini_desc")  
+            embed.title = await t(self.guild_id, "ajuda_mini_nome")
+            embed.description = await t(self.guild_id, "ajuda_mini_valor") 
 
         elif self.values[0] == "premium":
             embed.title = await t(self.guild_id, "ajuda_premium_nome")
