@@ -243,6 +243,7 @@ def registrar(bot):
     bot.tree.add_command(loja_group)
 
     @bot.command(name="loja")
+    @commands.cooldown(1, 10, commands.BucketType.user)
     async def loja(ctx):
         guild_id = str(ctx.guild.id)
         
@@ -282,6 +283,11 @@ def registrar(bot):
 
         # 4. Chama a função pela primeira vez para abrir a página 0
         await enviar_pagina(ctx, 0)
+
+    @loja.error
+    async def loja_error(ctx, error):
+        if isinstance(error, commands.CommandOnCooldown):
+            await ctx.send(f"⚠️ **Calma lá!** O Rogerinho está processando muitos itens. Tente novamente em {error.retry_after:.1f}s.", delete_after=5)
 
 
 class BotaoComprar(Button):

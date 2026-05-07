@@ -74,7 +74,7 @@ def registrar(bot):
         # Formatação
         canal_txt = f"📍 <#{canal_id}>" if canal_id else "🌍 Todos os canais"
         status_emoji = "🟢" if ativo else "🔴"
-        status_txt = "Sistema Operacional" if ativo else "Sistema Desativado"
+        status_txt = "Tudo Normal" if ativo else "Sistema Desativado"
         cor_ping = 0x00FF00 if ping < 150 else (0xFFFF00 if ping < 300 else 0xFF0000)
 
         embed = discord.Embed(
