@@ -146,6 +146,12 @@ TEXTOS = {
         "`r!set-pts @name value` - Add or remove points.\n"
         "`r!reset` - Clear all scores."
         ),
+
+        "ajuda_config_titulo": "⚙️ Configurações do Servidor",
+        "ajuda_config_desc": "`/idioma` - Muda a língua do bot.\n`/status` - Mostra as configurações atual.",
+
+        "ajuda_mini_titulo": "🎮 Diversão e Minigames",
+        "ajuda_mini_desc": "`/iniciar` - Inicia um jogo (escolher modo).\n`r!termo X` - Acerte a palavra.",
         
         "ajuda_rodape": "Requested by {nome}",
         # --------------------------

@@ -56,24 +56,29 @@ def registrar(bot):
             await interaction.response.send_message(
                 "✅ Gartic monitorado em **todos os canais**!", ephemeral=True)
 
-    @gartic_group.command(name="status", description="Mostra a configuração atual do Gartic")
+    @gartic_group.command(name="status", description="Central de status e latência do Rogerinho")
     @app_commands.checks.has_permissions(administrator=True)
     async def gartic_status(interaction: discord.Interaction):
         guild_id = str(interaction.guild_id)
-        config   = await database.get_config(guild_id)
+        config = await database.get_config(guild_id)
 
-        ativo     = config.get("gartic_ativo", True) if config else True
-        canal_id  = config.get("gartic_canal_id") if config else None
-        tem_pro   = await verificar_premium(guild_id)
+        ativo = config.get("gartic_ativo", True) if config else True
+        canal_id = config.get("gartic_canal_id") if config else None
+        tem_pro = await verificar_premium(guild_id)
+        
+        ping = round(interaction.client.latency * 1000)
+        canal_txt = f"📍 <#{canal_id}>" if canal_id else "🌍 Todos os canais"
+        status_emoji = "🟢" if ativo else "🔴"
+        status_txt = "Sistema Operacional" if ativo else "Sistema Desativado"
+        cor_ping = 0x00FF00 if ping < 150 else (0xFFFF00 if ping < 300 else 0xFF0000)
 
-        canal_txt = f"<#{canal_id}>" if canal_id else "Todos os canais"
-        status    = "✅ Ativo" if ativo else "❌ Desativado"
-        pro_txt   = "👑 Pro ativo" if tem_pro else "🆓 Free"
+        embed = discord.Embed(
+            title="📊 Status do Sistema | Rogerinho",
+            description=f"Diagnóstico para: **{interaction.guild.name}**",
+            color=cor_ping
+        )
 
-        embed = discord.Embed(title="⚙️ Config Gartic", color=0x5865F2)
-        embed.add_field(name="Status",  value=status,    inline=True)
-        embed.add_field(name="Canal",   value=canal_txt, inline=True)
-        embed.add_field(name="Plano",   value=pro_txt,   inline=True)
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        val_conexao = f"""..."""
+        
 
     bot.tree.add_command(gartic_group)
