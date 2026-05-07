@@ -18,11 +18,11 @@ class AjudaSelect(discord.ui.Select):
     def __init__(self, guild_id):
         self.guild_id = guild_id
         options = [
+            discord.SelectOption(label="Início", emoji="🏠", value="home"),
             discord.SelectOption(label="Configuração", value="config",emoji="⚙️"),
             discord.SelectOption(label="Minigames",value="minigames",emoji="🎮"),
-            discord.SelectOption(label="Início", emoji="🏠", value="home"),
             discord.SelectOption(label="Ranking", emoji="🏆", value="rank"),
-            discord.SelectOption(label="Promoções", emoji="💸​", value="promo"),
+            discord.SelectOption(label="Promoções", emoji="💰​", value="promo"),
             discord.SelectOption(label="Economia", emoji="🪙", value="economia"),
             discord.SelectOption(label="Premium", emoji="👑", value="premium"),
         ]

@@ -27,6 +27,12 @@ TEXTOS = {
 
         "ajuda_economia_nome": "🪙 Economia",
         "ajuda_economia_valor": "`r!perfil` - Veja seu perfil.\n`r!trabalhar` - Ganhe Roger Coins.\n`r!loja` - Veja a loja do servidor.\n`r!missoes` - Veja suas missões diárias.",
+        
+        "ajuda_config_nome": "⚙️ Configurações",
+        "ajuda_config_valor": "`/status` - Vê o estado atual do bot.\n`/idioma` - Altera a língua do bot.",
+
+        "ajuda_premium_titulo": "👑 Rogerinho Pro",
+        "ajuda_premium_desc": "Use `/premium` para assinar e desbloquear o potencial máximo!",
 
         "ajuda_premium_nome": "👑 Rogerinho Pro (Premium)",
         "ajuda_premium_valor": (
@@ -136,6 +142,16 @@ TEXTOS = {
 
         "ajuda_economia_nome": "🪙 Economy",
         "ajuda_economia_valor": "`r!profile` - Check your profile.\n`r!work` - Earn Roger Coins.\n`r!shop` - See server shop.\n`r!missions` - Check your daily missions.",
+
+        "ajuda_config_nome": "⚙️ Settings",
+        "ajuda_config_valor": "`/status` - Check bot status.\n`/idioma` - Change bot language.",
+
+        "ajuda_premium_titulo": "👑 Rogerinho Pro",
+        "ajuda_premium_desc": "Use `/premium` to subscribe and unlock full potential!",
+
+        "premium_embed_titulo": "👑 Become Rogerinho Pro",
+        "premium_embed_desc": "Take your server to the next level with:\n• Unlimited Gartic counting\n• Advanced logs\n• Priority support",
+        "botao_assinar": "Subscribe Now",
 
         "ajuda_premium_nome": "👑 Rogerinho Pro (Premium)",
         "ajuda_premium_valor": (
