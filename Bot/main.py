@@ -243,27 +243,33 @@ def stripe_webhook():
     payload = request.data
     sig_header = request.headers.get('STRIPE_SIGNATURE')
     try:
+        # Tenta construir o evento do Stripe
         event = stripe.Webhook.construct_event(
             payload, sig_header, os.getenv("STRIPE_WEBHOOK_SECRET")
         )
-        if event['type'] == 'checkout.session.completed':
-            session = event['data']['object']
-            guild_id = session.get('metadata', {}).get('guild_id')
-            if guild_id:
-                # Aqui usamos o loop do bot para rodar a função assíncrona com segurança
-                bot.loop.create_task(ativar_premium(guild_id, dias=30))
-                print(f"✅ Webhook: Premium ativado para {guild_id}")
-        return jsonify(success=True), 200
     except Exception as e:
-        print(f"❌ Erro Webhook: {e}")
-        return jsonify(success=False), 400
+        # ESTE É O LUGAR CERTO! 
+        # O print abaixo vai aparecer no console da Discloud
+        print(f"❌ ERRO CRÍTICO NO WEBHOOK: {str(e)}", flush=True)
+        # O return avisa o Stripe que algo deu errado e mostra o motivo
+        return jsonify(success=False, error=str(e)), 400
 
+# LOGICA DE ATIVAÇÃO (Não apague isso!)
+    if event['type'] == 'checkout.session.completed':
+        session = event['data']['object']
+        guild_id = session.get('client_reference_id')
+        if guild_id:
+            # Ativa o premium no banco de dados
+            bot.loop.create_task(ativar_premium(guild_id, dias=30))
+            print(f"✅ Webhook: Premium ativado para {guild_id}", flush=True)
+            
 def run_webhook():
     # Roda o Flask na porta 8080 exigida pela Discloud
     app.run(host='0.0.0.0', port=8080)
 
 # Inicia o Webhook em paralelo ao Bot
 Thread(target=run_webhook).start()
+
 
 # ── on_ready ──────────────────────────────────────────────────────────────────
 @bot.event
