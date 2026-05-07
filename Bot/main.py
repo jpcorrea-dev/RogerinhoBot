@@ -1,5 +1,6 @@
 import sys
 import os
+import stripe
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from dotenv import load_dotenv
@@ -31,6 +32,8 @@ from minigames.impostor.jogo import iniciar_jogo, LobbyView, criar_embed_lobby
 from minigames.termo.termo import registrar as registrar_termo
 from economia.moedas import adicionar_coins, COINS_MINIGAME, get_ou_criar_carteira
 from economia.premium import ativar_premium
+
+stripe.api_key = os.getenv("STRIPE_API_KEY")
 
 # ── Bot ───────────────────────────────────────────────────────────────────────
 intents = discord.Intents.default()
@@ -79,26 +82,37 @@ async def limpar_partidas():
 
 @bot.tree.command(name="premium", description="Adquira o Rogerinho Pro para este servidor")
 async def premium(interaction: discord.Interaction):
-    guild_id = interaction.guild_id
-    # Link direto para a sua sessão de preços com o ID do servidor
-    url_checkout = f"https://rogerinho-bot.vercel.app/#precos?guild_id={guild_id}"
+    guild_id = str(interaction.guild_id)
     
-    embed = discord.Embed(
-        title="👑 Torne-se Rogerinho Pro",
-        description=(
-            "Leve o seu servidor para o próximo nível com:\n"
-            "• Contagem do Gartic Configuráveis\n"
-            "• Logs avançados e comandos exclusivos\n"
-            "• Suporte prioritário"
-        ),
-        color=0xFFD700 # Cor Dourada
-    )
-    
-    view = discord.ui.View()
-    botao = discord.ui.Button(label="Assinar Agora", url=url_checkout)
-    view.add_item(botao)
+    try:
+        # Cria a sessão real do Stripe
+        checkout_session = stripe.checkout.Session.create(
+            line_items=[{
+                'price': os.getenv("STRIPE_PRICE_ID"),
+                'quantity': 1,
+            }],
+            mode='subscription',
+            success_url='https://google.com', # Link de sucesso
+            cancel_url='https://google.com',  # Link de cancelamento
+            metadata={'guild_id': guild_id}   # Guarda o ID do servidor pro Stripe avisar o bot depois
+        )
 
-    await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+        # Usa as frases que já tens no i18n.py
+        embed = discord.Embed(
+            title=await t(guild_id, "premium_embed_titulo"),
+            description=await t(guild_id, "premium_embed_desc"),
+            color=0xF59E0B
+        )
+        
+        view = discord.ui.View()
+        # O botão agora leva para o link gerado pelo Stripe
+        botao = discord.ui.Button(label=await t(guild_id, "botao_assinar"), url=checkout_session.url)
+        view.add_item(botao)
+
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+        
+    except Exception as e:
+        await interaction.response.send_message(f"❌ Erro ao gerar link de pagamento: {e}", ephemeral=True)
 
 # ── Task: expirar cargos temporários ─────────────────────────────────────────
 @tasks.loop(minutes=10)

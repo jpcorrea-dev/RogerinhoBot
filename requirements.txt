@@ -3,3 +3,4 @@ Pillow
 aiohttp
 asyncpg
 python-dotenv
+stripe
