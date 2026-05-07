@@ -56,17 +56,22 @@ def registrar(bot):
             await interaction.response.send_message(
                 "✅ Gartic monitorado em **todos os canais**!", ephemeral=True)
 
-    @gartic_group.command(name="status", description="Central de status e latência do Rogerinho")
+    bot.tree.add_command(gartic_group)
+
+    # COMANDO STATUS (Agora é um comando independente: /status)
+    @bot.tree.command(name="status", description="Central de status e latência do Rogerinho")
     @app_commands.checks.has_permissions(administrator=True)
-    async def gartic_status(interaction: discord.Interaction):
+    async def status_global(interaction: discord.Interaction):
         guild_id = str(interaction.guild_id)
         config = await database.get_config(guild_id)
 
+        # Coleta de dados
         ativo = config.get("gartic_ativo", True) if config else True
         canal_id = config.get("gartic_canal_id") if config else None
         tem_pro = await verificar_premium(guild_id)
-        
         ping = round(interaction.client.latency * 1000)
+        
+        # Formatação
         canal_txt = f"📍 <#{canal_id}>" if canal_id else "🌍 Todos os canais"
         status_emoji = "🟢" if ativo else "🔴"
         status_txt = "Sistema Operacional" if ativo else "Sistema Desativado"
@@ -78,18 +83,21 @@ def registrar(bot):
             color=cor_ping
         )
 
+        # O SEGREDO DO ALINHAMENTO: Texto colado na aspa tripla sem espaços
         val_conexao = f"""```yaml
-        Ping: {ping}ms
-       Versão: 3.11-Stable
-       ```"""
+Ping: {ping}ms
+Versão: 3.11-Stable```"""
+        
         embed.add_field(name="📡 Conexão", value=val_conexao, inline=False)
 
-        detalhes = f"**Status:** {status_emoji} {status_txt}\n**Canal:** {canal_txt}\n**Plano:** {'`💎 PREMIUM`' if tem_pro else '`🆓 FREE`'}"
+        detalhes = (
+            f"**Status:** {status_emoji} {status_txt}\n"
+            f"**Canal:** {canal_txt}\n"
+            f"**Plano:** {'`💎 PREMIUM`' if tem_pro else '`🆓 FREE`'}"
+        )
         embed.add_field(name="⚙️ Configurações", value=detalhes, inline=True)
 
         embed.set_footer(text=f"ID: {guild_id}")
         embed.set_thumbnail(url=interaction.client.user.display_avatar.url)
 
         await interaction.response.send_message(embed=embed, ephemeral=True)
-
-    bot.tree.add_command(gartic_group)
