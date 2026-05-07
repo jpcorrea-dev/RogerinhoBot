@@ -78,7 +78,18 @@ def registrar(bot):
             color=cor_ping
         )
 
-        val_conexao = f"""..."""
-        
+        val_conexao = f"""```yaml
+        Ping: {ping}ms
+       Versão: 3.11-Stable
+       ```"""
+        embed.add_field(name="📡 Conexão", value=val_conexao, inline=False)
+
+        detalhes = f"**Status:** {status_emoji} {status_txt}\n**Canal:** {canal_txt}\n**Plano:** {'`💎 PREMIUM`' if tem_pro else '`🆓 FREE`'}"
+        embed.add_field(name="⚙️ Configurações", value=detalhes, inline=True)
+
+        embed.set_footer(text=f"ID: {guild_id}")
+        embed.set_thumbnail(url=interaction.client.user.display_avatar.url)
+
+        await interaction.response.send_message(embed=embed, ephemeral=True)
 
     bot.tree.add_command(gartic_group)
