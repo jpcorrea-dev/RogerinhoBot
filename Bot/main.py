@@ -264,6 +264,8 @@ def stripe_webhook():
             # Ativa o premium no banco de dados
             bot.loop.create_task(ativar_premium(guild_id, dias=30))
             print(f"✅ Webhook: Premium ativado para {guild_id}", flush=True)
+
+    return {'status': 'success'}, 200
             
 def run_webhook():
     # Roda o Flask na porta 8080 exigida pela Discloud
