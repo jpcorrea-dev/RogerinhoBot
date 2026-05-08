@@ -96,6 +96,7 @@ async def premium(interaction: discord.Interaction):
                 'quantity': 1,
             }],
             mode='subscription',
+            client_reference_id=guild_id,
             success_url='https://google.com', # Link de sucesso
             cancel_url='https://google.com',  # Link de cancelamento
             metadata={'guild_id': guild_id}   # Guarda o ID do servidor pro Stripe avisar o bot depois
