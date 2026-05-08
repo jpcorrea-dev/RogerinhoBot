@@ -252,15 +252,14 @@ def stripe_webhook():
         print(f"❌ ERRO CRÍTICO NO WEBHOOK: {str(e)}", flush=True)
 
         return jsonify(success=False, error=str(e)), 400
-
-# LOGICA DE ATIVAÇÃO (Não apague isso!)
-    print(f"DEBUG: Tipo de evento recebido -> {event['type']}", flush=True)
-
+    
     if event['type'] == 'checkout.session.completed':
         session = event['data']['object']
-        guild_id = session.get('client_reference_id')
         
-        print(f"DEBUG: Session object -> {session}", flush=True)
+        # Notação correta para objetos do Stripe SDK
+        guild_id = getattr(session, 'client_reference_id', None)
+        
+        print(f"DEBUG: Session object id -> {session.id}", flush=True)
         print(f"DEBUG: Guild ID extraído -> {guild_id}", flush=True)
 
         if guild_id:
