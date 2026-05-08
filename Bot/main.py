@@ -257,7 +257,9 @@ def stripe_webhook():
 # LOGICA DE ATIVAÇÃO (Não apague isso!)
     if event['type'] == 'checkout.session.completed':
         session = event['data']['object']
-        guild_id = session.get('client_reference_id')
+        # Em vez de session.get, use assim:
+        guild_id = session['client_reference_id'] 
+        
         if guild_id:
             # Ativa o premium no banco de dados
             bot.loop.create_task(ativar_premium(guild_id, dias=30))
