@@ -248,22 +248,26 @@ def stripe_webhook():
             payload, sig_header, os.getenv("STRIPE_WEBHOOK_SECRET")
         )
     except Exception as e:
-        # ESTE É O LUGAR CERTO! 
-        # O print abaixo vai aparecer no console da Discloud
+
         print(f"❌ ERRO CRÍTICO NO WEBHOOK: {str(e)}", flush=True)
-        # O return avisa o Stripe que algo deu errado e mostra o motivo
+
         return jsonify(success=False, error=str(e)), 400
 
 # LOGICA DE ATIVAÇÃO (Não apague isso!)
+    print(f"DEBUG: Tipo de evento recebido -> {event['type']}", flush=True)
+
     if event['type'] == 'checkout.session.completed':
         session = event['data']['object']
-        # Em vez de session.get, use assim:
-        guild_id = session['client_reference_id'] 
+        guild_id = session.get('client_reference_id')
         
+        print(f"DEBUG: Session object -> {session}", flush=True)
+        print(f"DEBUG: Guild ID extraído -> {guild_id}", flush=True)
+
         if guild_id:
-            # Ativa o premium no banco de dados
             bot.loop.create_task(ativar_premium(guild_id, dias=30))
             print(f"✅ Webhook: Premium ativado para {guild_id}", flush=True)
+        else:
+            print("⚠️ Webhook: Evento recebido, mas client_reference_id está VAZIO!", flush=True)
 
     return {'status': 'success'}, 200
             
