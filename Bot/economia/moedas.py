@@ -5,10 +5,10 @@ from discord.ext import commands, tasks
 import database
 from i18n import t
 
-TRABALHAR_COOLDOWN = 4 * 3600  # 4 horas em segundos
+TRABALHAR_COOLDOWN = 4 * 3600
 COINS_MINIGAME     = 15
-COINS_VOZ_POR_MIN  = 0.2       # 1 coin a cada 5 min
-VOZ_CHECK_INTERVAL = 5         # minutos entre checks
+COINS_VOZ_POR_MIN  = 0.2
+VOZ_CHECK_INTERVAL = 5  # minutos
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 async def get_ou_criar_carteira(user_id: str, guild_id: str, nome: str = ""):
@@ -23,83 +23,44 @@ async def get_ou_criar_carteira(user_id: str, guild_id: str, nome: str = ""):
     return row
 
 async def adicionar_coins(user_id: str, guild_id: str, quantidade: int, nome: str = ""):
+    """Incremento atômico: faz SELECT + UPDATE em uma só operação via RPC.
+    Fallback seguro para UPDATE com valor somado se a RPC não existir."""
     await get_ou_criar_carteira(user_id, guild_id, nome)
+
+    # Tenta RPC atômica primeiro (evita race condition)
+    session = await database.get_session()
+    try:
+        async with session.post(
+            f"{database.SUPABASE_URL}/rest/v1/rpc/incrementar_coins",
+            json={"p_user_id": user_id, "p_guild_id": guild_id, "p_quantidade": quantidade}
+        ) as resp:
+            if resp.status == 200:
+                return
+    except Exception:
+        pass
+
+    # Fallback: busca e soma (mantém compatibilidade se RPC não existir)
     rows = await database.db_select("carteira", {"user_id": user_id, "guild_id": guild_id})
     if rows:
-        atual = rows[0].get("coins", 0)
+        atual = int(rows[0].get("coins", 0))
         await database.db_update("carteira",
             {"user_id": user_id, "guild_id": guild_id},
             {"coins": atual + quantidade}
         )
 
 async def tem_boost(user_id: str, guild_id: str):
-    """Retorna (multiplicador, alvo) se boost ativo, ou (1, None) se não."""
+    """Retorna (multiplicador, alvo) se boost ativo, ou (1, None)."""
     row = await database.get_carteira(user_id, guild_id)
     if not row:
         return 1, None
     if int(row.get("boost_expira", 0)) <= int(time.time()):
         return 1, None
-    # Formato: "2x_ambos", "3x_coins", "5x_pontos"
-    valor = row.get("boost_valor") or "2x_ambos"  # fallback só usado se boost_expira > agora
+    valor = row.get("boost_valor") or "2x_ambos"
     try:
         mult_str, alvo = valor.split("x_")
         return int(mult_str), alvo
     except Exception:
         return 2, "ambos"
-
-def registrar(bot):
-
-    # ── r!trabalhar ───────────────────────────────────────────────────────────
-    @bot.command(name="trabalhar")
-    async def trabalhar(ctx):
-        user_id  = str(ctx.author.id)
-        guild_id = str(ctx.guild.id)
-        nome     = ctx.author.display_name
-
-        row = await get_ou_criar_carteira(user_id, guild_id, nome)
-        agora    = int(time.time())
-        ultimo   = int(row.get("trabalhar_ultimo", 0))
-        diferenca = agora - ultimo
-
-        if diferenca < TRABALHAR_COOLDOWN:
-            restante = TRABALHAR_COOLDOWN - diferenca
-            horas    = restante // 3600
-            minutos  = (restante % 3600) // 60
-            tempo    = f"{horas}h {minutos}min" if horas > 0 else f"{minutos}min"
-            await ctx.send((await t(guild_id, "trabalhar_cooldown")).format(tempo=tempo))
-            return
-
-        coins = random.randint(10, 40)
-        mult, alvo = await tem_boost(user_id, guild_id)
-        if mult > 1 and alvo in ("ambos", "coins"):
-            coins *= mult
-
-        await database.db_update("carteira",
-            {"user_id": user_id, "guild_id": guild_id},
-            {"coins": row.get("coins", 0) + coins, "trabalhar_ultimo": agora}
-        )
-
-        # Missão: usou trabalhar
-        await atualizar_missao(user_id, guild_id, "usou_trabalhar", True)
-
-        await ctx.send((await t(guild_id, "trabalhar_sucesso")).format(coins=coins))
-
-    # ── Task: Roger Coins por tempo em canal de voz ───────────────────────────
-    @tasks.loop(minutes=VOZ_CHECK_INTERVAL)
-    async def check_voz():
-        for guild in bot.guilds:
-            guild_id = str(guild.id)
-            for canal in guild.voice_channels:
-                for membro in canal.members:
-                    if membro.bot: continue
-                    user_id = str(membro.id)
-                    coins   = int(COINS_VOZ_POR_MIN * VOZ_CHECK_INTERVAL)
-                    if coins > 0:
-                        await adicionar_coins(user_id, guild_id, coins, membro.display_name)
-                        # Missão: minutos em voz
-                        await atualizar_missao_voz(user_id, guild_id, VOZ_CHECK_INTERVAL)
-
-    bot.check_voz = check_voz
 
 async def atualizar_missao(user_id: str, guild_id: str, campo: str, valor):
     from datetime import date
@@ -112,10 +73,7 @@ async def atualizar_missao(user_id: str, guild_id: str, campo: str, valor):
             "jogou_partida": False, "usou_trabalhar": False,
             "minutos_voz": 0, "pontos_dia": 0, "coins_recebidas": False
         }, upsert=True)
-        row = await database.get_missoes(user_id, guild_id)
-
-    # Reset se dia diferente
-    if row.get("data") != hoje:
+    elif row.get("data") != hoje:
         await database.db_update("missoes_progresso",
             {"user_id": user_id, "guild_id": guild_id},
             {"data": hoje, "jogou_partida": False, "usou_trabalhar": False,
@@ -153,3 +111,52 @@ async def atualizar_missao_voz(user_id: str, guild_id: str, minutos: int):
         {"user_id": user_id, "guild_id": guild_id},
         {"minutos_voz": atual + minutos}
     )
+
+def registrar(bot):
+
+    @bot.command(name="trabalhar")
+    async def trabalhar(ctx):
+        user_id  = str(ctx.author.id)
+        guild_id = str(ctx.guild.id)
+        nome     = ctx.author.display_name
+
+        row   = await get_ou_criar_carteira(user_id, guild_id, nome)
+        agora = int(time.time())
+        diferenca = agora - int(row.get("trabalhar_ultimo", 0))
+
+        if diferenca < TRABALHAR_COOLDOWN:
+            restante = TRABALHAR_COOLDOWN - diferenca
+            horas    = restante // 3600
+            minutos  = (restante % 3600) // 60
+            tempo    = f"{horas}h {minutos}min" if horas > 0 else f"{minutos}min"
+            await ctx.send((await t(guild_id, "trabalhar_cooldown")).format(tempo=tempo))
+            return
+
+        coins = random.randint(10, 40)
+        mult, alvo = await tem_boost(user_id, guild_id)
+        if mult > 1 and alvo in ("ambos", "coins"):
+            coins *= mult
+
+        await database.db_update("carteira",
+            {"user_id": user_id, "guild_id": guild_id},
+            {"coins": row.get("coins", 0) + coins, "trabalhar_ultimo": agora}
+        )
+        await atualizar_missao(user_id, guild_id, "usou_trabalhar", True)
+        await ctx.send((await t(guild_id, "trabalhar_sucesso")).format(coins=coins))
+
+    # Task: Roger Coins por tempo em canal de voz
+    @tasks.loop(minutes=VOZ_CHECK_INTERVAL)
+    async def check_voz():
+        for guild in bot.guilds:
+            guild_id = str(guild.id)
+            for canal in guild.voice_channels:
+                for membro in canal.members:
+                    if membro.bot:
+                        continue
+                    user_id = str(membro.id)
+                    coins   = int(COINS_VOZ_POR_MIN * VOZ_CHECK_INTERVAL)
+                    if coins > 0:
+                        await adicionar_coins(user_id, guild_id, coins, membro.display_name)
+                        await atualizar_missao_voz(user_id, guild_id, VOZ_CHECK_INTERVAL)
+
+    bot.check_voz = check_voz

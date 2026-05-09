@@ -6,8 +6,8 @@ from i18n import t
 from economia.moedas import adicionar_coins, atualizar_missao
 
 MISSOES = [
-    {"campo": "jogou_partida",  "nome_pt": "Jogar 1 partida do Impostor", "nome_en": "Play 1 Impostor game", "meta": 1, "coins": 30},
-    {"campo": "usou_trabalhar", "nome_pt": "Usar r!trabalhar",            "nome_en": "Use r!trabalhar",      "meta": 1, "coins": 20},
+    {"campo": "jogou_partida",  "nome_pt": "Jogar 1 partida do Impostor", "nome_en": "Play 1 Impostor game", "meta": 1,  "coins": 30},
+    {"campo": "usou_trabalhar", "nome_pt": "Usar r!trabalhar",            "nome_en": "Use r!trabalhar",      "meta": 1,  "coins": 20},
     {"campo": "minutos_voz",    "nome_pt": "Ficar 30 min em voz",         "nome_en": "Stay 30 min in voice", "meta": 30, "coins": 25},
     {"campo": "pontos_dia",     "nome_pt": "Ganhar 10 pontos hoje",        "nome_en": "Earn 10 points today", "meta": 10, "coins": 35},
 ]
@@ -19,11 +19,13 @@ def registrar(bot):
         user_id  = str(ctx.author.id)
         guild_id = str(ctx.guild.id)
         hoje     = str(date.today())
-        idioma   = "pt"  # pega do banco se quiser
+
+        # Busca o idioma do servidor corretamente
+        config = await database.get_config(guild_id)
+        idioma = config.get("idioma", "pt") if config else "pt"
 
         row = await database.get_missoes(user_id, guild_id)
 
-        # Cria/reseta se necessário
         if not row or row.get("data") != hoje:
             await database.db_insert("missoes_progresso", {
                 "user_id": user_id, "guild_id": guild_id, "data": hoje,
@@ -39,9 +41,10 @@ def registrar(bot):
 
         coins_pendentes = 0
         for missao in MISSOES:
-            campo  = missao["campo"]
-            meta   = missao["meta"]
-            nome   = missao["nome_pt"]
+            campo     = missao["campo"]
+            meta      = missao["meta"]
+            # Usa o nome no idioma certo
+            nome      = missao["nome_pt"] if idioma == "pt" else missao["nome_en"]
             progresso = row.get(campo, 0)
 
             if isinstance(progresso, bool):
@@ -62,7 +65,6 @@ def registrar(bot):
                 inline=False
             )
 
-        # Distribui coins das missões concluídas
         if coins_pendentes > 0 and not row.get("coins_recebidas"):
             await adicionar_coins(user_id, guild_id, coins_pendentes)
             await database.db_update("missoes_progresso",
@@ -73,6 +75,7 @@ def registrar(bot):
 
         embed.set_footer(text=await t(guild_id, "missoes_rodape"))
         await ctx.send(embed=embed)
+
 
 async def verificar_missao_partida(user_id: str, guild_id: str):
     """Chamado quando o jogador termina uma partida do Impostor."""

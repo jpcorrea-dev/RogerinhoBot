@@ -43,13 +43,13 @@ stripe.api_key = os.getenv("STRIPE_API_KEY")
 intents = discord.Intents.default()
 intents.message_content = True
 intents.members         = True
-intents.voice_states    = True  # necessário para check de voz
+intents.voice_states    = True
 
 bot = commands.Bot(command_prefix="r!", intents=intents, application_id=1489619045115494461)
 
 partidas = {}
 
-# Registra todos os módulos
+# Registra módulos
 eco_cmds.registrar(bot)
 eco_perfil.registrar(bot)
 eco_moedas.registrar(bot)
@@ -71,7 +71,6 @@ async def limpar_partidas():
     try:
         rows = await database.db_select("partidas_processadas")
         if len(rows) > 1000:
-            # Mantém só os 500 mais recentes por guild
             guilds = set(r["guild_id"] for r in rows)
             for gid in guilds:
                 guild_rows = [r for r in rows if r["guild_id"] == gid]
@@ -82,49 +81,12 @@ async def limpar_partidas():
     except Exception as e:
         print(f"Erro limpar_partidas: {e}")
 
-# ── Assinatura do Premium ─────────────────────────────────────────────
-
-@bot.tree.command(name="premium", description="Adquira o Rogerinho Pro para este servidor")
-async def premium(interaction: discord.Interaction):
-    guild_id = str(interaction.guild_id)
-    
-    try:
-        # Cria a sessão real do Stripe
-        checkout_session = stripe.checkout.Session.create(
-            line_items=[{
-                'price': os.getenv("STRIPE_PRICE_ID"),
-                'quantity': 1,
-            }],
-            mode='subscription',
-            client_reference_id=guild_id,
-            success_url='https://google.com', # Link de sucesso
-            cancel_url='https://google.com',  # Link de cancelamento
-            metadata={'guild_id': guild_id}   # Guarda o ID do servidor pro Stripe avisar o bot depois
-        )
-
-        # Usa as frases que já tens no i18n.py
-        embed = discord.Embed(
-            title=await t(guild_id, "premium_embed_titulo"),
-            description=await t(guild_id, "premium_embed_desc"),
-            color=0xF59E0B
-        )
-        
-        view = discord.ui.View()
-        # O botão agora leva para o link gerado pelo Stripe
-        botao = discord.ui.Button(label=await t(guild_id, "botao_assinar"), url=checkout_session.url)
-        view.add_item(botao)
-
-        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
-        
-    except Exception as e:
-        await interaction.response.send_message(f"❌ Erro ao gerar link de pagamento: {e}", ephemeral=True)
-
 # ── Task: expirar cargos temporários ─────────────────────────────────────────
 @tasks.loop(minutes=10)
 async def check_itens_expirados():
     import time
     try:
-        rows = await database.db_select("itens_ativos")
+        rows  = await database.db_select("itens_ativos")
         agora = int(time.time())
         for row in rows:
             if int(row["expira_em"]) <= agora:
@@ -141,6 +103,30 @@ async def check_itens_expirados():
     except Exception as e:
         print(f"Erro check_itens_expirados: {e}")
 
+# ── Slash: /premium ───────────────────────────────────────────────────────────
+@bot.tree.command(name="premium", description="Adquira o Rogerinho Pro para este servidor")
+async def premium(interaction: discord.Interaction):
+    guild_id = str(interaction.guild_id)
+    try:
+        checkout_session = stripe.checkout.Session.create(
+            line_items=[{"price": os.getenv("STRIPE_PRICE_ID"), "quantity": 1}],
+            mode="subscription",
+            client_reference_id=guild_id,
+            success_url=os.getenv("STRIPE_SUCCESS_URL", "https://rogerinho-bot.vercel.app/sucesso"),
+            cancel_url=os.getenv("STRIPE_CANCEL_URL",  "https://rogerinho-bot.vercel.app/#precos"),
+            metadata={"guild_id": guild_id}
+        )
+        embed = discord.Embed(
+            title=await t(guild_id, "premium_embed_titulo"),
+            description=await t(guild_id, "premium_embed_desc"),
+            color=0xF59E0B
+        )
+        view  = discord.ui.View()
+        botao = discord.ui.Button(label=await t(guild_id, "botao_assinar"), url=checkout_session.url)
+        view.add_item(botao)
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+    except Exception as e:
+        await interaction.response.send_message(f"❌ Erro ao gerar link de pagamento: {e}", ephemeral=True)
 
 # ── Slash: /idioma ────────────────────────────────────────────────────────────
 @bot.tree.command(name="idioma", description="Configura o idioma do bot no servidor")
@@ -169,133 +155,138 @@ async def idioma_slash_error(interaction: discord.Interaction, error):
     app_commands.Choice(name="Termo",    value="termo"),
 ])
 async def iniciar(interaction: discord.Interaction, modo: app_commands.Choice[str]):
-    import asyncio
-    from economia.moedas import adicionar_coins
     from economia.missoes import verificar_missao_partida
     guild_id = str(interaction.guild_id)
 
     if modo.value == "termo":
         await interaction.response.send_message(
-            f"Use `r!termo <tamanho>` para jogar o Termo!\n"
-            f"Ex: `r!termo 5` para palavra de 5 letras", ephemeral=True
+            "Use `r!termo <tamanho>` para jogar o Termo!\nEx: `r!termo 5`",
+            ephemeral=True
         )
         return
+
     if modo.value != "impostor":
-        await interaction.response.send_message(await t(guild_id,"modo_invalido"))
+        await interaction.response.send_message(await t(guild_id, "modo_invalido"))
         return
 
     key = (interaction.guild.id, interaction.channel.id)
     if key in partidas:
-        await interaction.response.send_message(await t(guild_id,"jogo_ja_existe"), ephemeral=True)
+        await interaction.response.send_message(await t(guild_id, "jogo_ja_existe"), ephemeral=True)
         return
 
+    # Cria lobby e responde ao usuário imediatamente
     partidas[key] = {"jogadores": []}
     view  = LobbyView(key, partidas)
     embed = criar_embed_lobby([])
     await interaction.response.send_message(embed=embed, view=view)
-    await asyncio.sleep(30)
 
-    if key not in partidas: return
-    jogadores = partidas[key]["jogadores"]
+    # ─── Separa o jogo em uma task para não bloquear o handler ───────────────
+    async def _rodar_jogo():
+        try:
+            await asyncio.sleep(30)
 
-    if len(jogadores) < 3:
-        await interaction.followup.send(await t(guild_id,"jogadores_insuficientes"))
-        partidas.pop(key, None)
-        return
+            if key not in partidas:
+                return
 
-    await interaction.followup.send((await t(guild_id,"jogo_iniciando")).format(n=len(jogadores)))
-    try:
-        await iniciar_jogo(interaction.channel, jogadores, guild_id)
-        # Coins, missão e partidas para todos que jogaram
-        for jogador in jogadores:
-            uid = str(jogador.id)
-            # Garante carteira existe
-            await get_ou_criar_carteira(uid, guild_id, jogador.display_name)
-            # Busca valor atual e incrementa
-            rows_c = await database.db_select("carteira", {"user_id": uid, "guild_id": guild_id})
-            if rows_c:
-                atual_p = int(rows_c[0].get("partidas_jogadas") or 0)
-                await database.db_update("carteira",
-                    {"user_id": uid, "guild_id": guild_id},
-                    {"partidas_jogadas": atual_p + 1})
-                print(f"Partida registrada para {jogador.display_name}: {atual_p + 1}")
-            await adicionar_coins(uid, guild_id, 15, jogador.display_name)
-            await verificar_missao_partida(uid, guild_id)
-    finally:
-        partidas.pop(key, None)
+            jogadores = partidas[key]["jogadores"]
 
+            if len(jogadores) < 3:
+                await interaction.followup.send(await t(guild_id, "jogadores_insuficientes"))
+                return
 
+            await interaction.followup.send(
+                (await t(guild_id, "jogo_iniciando")).format(n=len(jogadores))
+            )
+
+            await iniciar_jogo(interaction.channel, jogadores, guild_id)
+
+            # Coins e missões para todos que jogaram
+            for jogador in jogadores:
+                uid = str(jogador.id)
+                await get_ou_criar_carteira(uid, guild_id, jogador.display_name)
+                rows_c = await database.db_select("carteira", {"user_id": uid, "guild_id": guild_id})
+                if rows_c:
+                    atual_p = int(rows_c[0].get("partidas_jogadas") or 0)
+                    await database.db_update("carteira",
+                        {"user_id": uid, "guild_id": guild_id},
+                        {"partidas_jogadas": atual_p + 1}
+                    )
+                await adicionar_coins(uid, guild_id, 15, jogador.display_name)
+                await verificar_missao_partida(uid, guild_id)
+
+        except Exception as e:
+            print(f"❌ Erro na partida {key}: {e}")
+        finally:
+            partidas.pop(key, None)
+
+    import asyncio
+    asyncio.create_task(_rodar_jogo())
+
+# ── Comando owner: ativar premium manualmente ─────────────────────────────────
 @bot.command(name="ativar_premium")
-@commands.is_owner() # Garante que só VOCÊ pode usar para testar
+@commands.is_owner()
 async def comando_ativar_premium(ctx, guild_id: str = None, dias: int = 30):
-    # Se você não passar um ID, ele usa o ID do servidor atual
     alvo_id = guild_id or str(ctx.guild.id)
-    
     try:
-        # Aqui chamamos a função que você já tem no seu arquivo
-        await ativar_premium(alvo_id, dias) 
+        await ativar_premium(alvo_id, dias)
         await ctx.send(f"✅ **Premium Ativado!**\nServidor: `{alvo_id}`\nDuração: `{dias} dias`.")
     except Exception as e:
         await ctx.send(f"❌ Erro ao ativar: {e}")
 
-# --- LOGICA DO WEBHOOK (COLOQUE ANTES DO ON_READY) ---
-@app.route('/webhook', methods=['POST'])
+# ── Webhook Stripe ────────────────────────────────────────────────────────────
+@app.route("/webhook", methods=["POST"])
 def stripe_webhook():
-    payload = request.data
-    sig_header = request.headers.get('STRIPE_SIGNATURE')
+    payload    = request.data
+    sig_header = request.headers.get("STRIPE_SIGNATURE")
+
+    if not sig_header:
+        print("⚠️ Webhook recebido sem assinatura.")
+        return jsonify(error="assinatura ausente"), 400
+
     try:
-        # Tenta construir o evento do Stripe
         event = stripe.Webhook.construct_event(
             payload, sig_header, os.getenv("STRIPE_WEBHOOK_SECRET")
         )
+    except stripe.error.SignatureVerificationError as e:
+        print(f"❌ Assinatura inválida no webhook: {e}")
+        return jsonify(error="assinatura inválida"), 400
     except Exception as e:
+        print(f"❌ Erro inesperado no webhook: {e}")
+        return jsonify(error="erro interno"), 500
 
-        print(f"❌ ERRO CRÍTICO NO WEBHOOK: {str(e)}", flush=True)
-
-        return jsonify(success=False, error=str(e)), 400
-    
-    if event['type'] == 'checkout.session.completed':
-        session = event['data']['object']
-        
-        # Notação correta para objetos do Stripe SDK
-        guild_id = getattr(session, 'client_reference_id', None)
-        
-        print(f"DEBUG: Session object id -> {session.id}", flush=True)
-        print(f"DEBUG: Guild ID extraído -> {guild_id}", flush=True)
-
+    if event["type"] == "checkout.session.completed":
+        session  = event["data"]["object"]
+        guild_id = session.get("client_reference_id")
+        print(f"DEBUG webhook — session.id: {session.get('id')} | guild_id: {guild_id}")
         if guild_id:
             bot.loop.create_task(ativar_premium(guild_id, dias=30))
-            print(f"✅ Webhook: Premium ativado para {guild_id}", flush=True)
+            print(f"✅ Webhook: Premium ativado para {guild_id}")
         else:
-            print("⚠️ Webhook: Evento recebido, mas client_reference_id está VAZIO!", flush=True)
+            print("⚠️ Webhook: client_reference_id vazio!")
 
-    return {'status': 'success'}, 200
-            
+    return {"status": "success"}, 200
+
 def run_webhook():
-    # Roda o Flask na porta 8080 exigida pela Discloud
-    app.run(host='0.0.0.0', port=8080)
+    app.run(host="0.0.0.0", port=8080)
 
-# Inicia o Webhook em paralelo ao Bot
-Thread(target=run_webhook).start()
-
+Thread(target=run_webhook, daemon=True).start()
 
 # ── on_ready ──────────────────────────────────────────────────────────────────
 @bot.event
 async def on_ready():
     await database.init_db()
     print("✅ Rogerinho Online v2.0.0!")
-    carregar_skins_essenciais() 
-    if not bot.verificar_promos_pagas.is_running():       bot.verificar_promos_pagas.start()
-    if not bot.verificar_epic_gratis.is_running():        bot.verificar_epic_gratis.start()
-    if not bot.check_voz.is_running():                    bot.check_voz.start()
-    if not limpar_partidas.is_running():                  limpar_partidas.start()
-    if not check_itens_expirados.is_running():            check_itens_expirados.start()
+    carregar_skins_essenciais()
+    if not bot.verificar_promos_pagas.is_running():  bot.verificar_promos_pagas.start()
+    if not bot.verificar_epic_gratis.is_running():   bot.verificar_epic_gratis.start()
+    if not bot.check_voz.is_running():               bot.check_voz.start()
+    if not limpar_partidas.is_running():             limpar_partidas.start()
+    if not check_itens_expirados.is_running():       check_itens_expirados.start()
     await bot.change_presence(activity=discord.Game(name="r!ajuda || v2.0.0"))
     try:
         synced = await bot.tree.sync()
         print(f"✅ Sincronizados {len(synced)} comandos de barra.")
     except Exception as e:
         print(f"❌ Erro ao sincronizar: {e}")
-
 
 bot.run(os.getenv("DISCORD_TOKEN"))

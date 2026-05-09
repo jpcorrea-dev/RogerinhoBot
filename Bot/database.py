@@ -1,10 +1,10 @@
 import aiohttp
 import os
 
-SUPABASE_URL = os.getenv("SUPABASE_URL")   # https://xxx.supabase.co
-SUPABASE_KEY = os.getenv("SUPABASE_KEY")   # anon key
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 
-def headers():
+def _headers():
     return {
         "apikey": SUPABASE_KEY,
         "Authorization": f"Bearer {SUPABASE_KEY}",
@@ -12,29 +12,24 @@ def headers():
         "Prefer": "return=representation"
     }
 
-# ── Pool fake para manter compatibilidade com o código existente ──────────────
+# Pool fake para compatibilidade
 class Pool:
-    async def fetchrow(self, query, *args):
-        raise NotImplementedError("Use as funções REST diretamente")
-    async def fetch(self, query, *args):
-        raise NotImplementedError("Use as funções REST diretamente")
-    async def execute(self, query, *args):
-        raise NotImplementedError("Use as funções REST diretamente")
-    async def fetchval(self, query, *args):
-        raise NotImplementedError("Use as funções REST diretamente")
+    async def fetchrow(self, *a): raise NotImplementedError
+    async def fetch(self, *a):    raise NotImplementedError
+    async def execute(self, *a):  raise NotImplementedError
+    async def fetchval(self, *a): raise NotImplementedError
 
 pool = Pool()
 
-# ── Session global ────────────────────────────────────────────────────────────
 _session: aiohttp.ClientSession = None
 
 async def get_session():
     global _session
     if _session is None or _session.closed:
-        _session = aiohttp.ClientSession(headers=headers())
+        _session = aiohttp.ClientSession(headers=_headers())
     return _session
 
-# ── CRUD genérico ─────────────────────────────────────────────────────────────
+# ── CRUD ──────────────────────────────────────────────────────────────────────
 async def db_select(tabela, filtros: dict = None, limit: int = None, order: str = None):
     session = await get_session()
     params = {}
@@ -46,27 +41,40 @@ async def db_select(tabela, filtros: dict = None, limit: int = None, order: str 
     if order:
         params["order"] = order
     async with session.get(f"{SUPABASE_URL}/rest/v1/{tabela}", params=params) as resp:
+        if resp.status not in (200, 201, 206):
+            print(f"❌ Supabase SELECT erro {resp.status} em '{tabela}': {await resp.text()}")
+            return []
         return await resp.json()
 
 async def db_insert(tabela, dados: dict, upsert=False):
     session = await get_session()
-    h = {"Prefer": "resolution=merge-duplicates,return=representation"} if upsert else {}
-    async with session.post(f"{SUPABASE_URL}/rest/v1/{tabela}", json=dados, headers=h) as resp:
+    extra = {"Prefer": "resolution=merge-duplicates,return=representation"} if upsert else {}
+    async with session.post(f"{SUPABASE_URL}/rest/v1/{tabela}", json=dados, headers=extra) as resp:
+        if resp.status not in (200, 201):
+            print(f"❌ Supabase INSERT erro {resp.status} em '{tabela}': {await resp.text()}")
+            return []
         return await resp.json()
 
 async def db_update(tabela, filtros: dict, dados: dict):
     session = await get_session()
     params = {k: f"eq.{v}" for k, v in filtros.items()}
     async with session.patch(f"{SUPABASE_URL}/rest/v1/{tabela}", json=dados, params=params) as resp:
+        if resp.status not in (200, 204):
+            print(f"❌ Supabase UPDATE erro {resp.status} em '{tabela}': {await resp.text()}")
+            return []
+        if resp.status == 204:
+            return []
         return await resp.json()
 
 async def db_delete(tabela, filtros: dict):
     session = await get_session()
     params = {k: f"eq.{v}" for k, v in filtros.items()}
     async with session.delete(f"{SUPABASE_URL}/rest/v1/{tabela}", params=params) as resp:
+        if resp.status not in (200, 204):
+            print(f"❌ Supabase DELETE erro {resp.status} em '{tabela}': {await resp.text()}")
         return resp.status
 
-# ── Helpers específicos ───────────────────────────────────────────────────────
+# ── Helpers ───────────────────────────────────────────────────────────────────
 async def get_config(guild_id: str):
     rows = await db_select("config_canais", {"guild_id": guild_id})
     return rows[0] if rows else None
