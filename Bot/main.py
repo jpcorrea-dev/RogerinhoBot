@@ -137,12 +137,9 @@ async def premium(interaction: discord.Interaction):
             value=f"`{interaction.guild.name}`\nO Pro é ativado aqui automaticamente",
             inline=True
         )
-        embed.set_thumbnail(url=interaction.guild.icon.url if interaction.guild.icon else discord.utils.MISSING)
-        embed.set_footer(
-            text="Rogerinho Pro • Pagamento processado pelo Stripe",
-            icon_url="https://i.imgur.com/wSTFkRM.png"
-        )
-        embed.set_image(url="https://i.imgur.com/YourBannerHere.png")  # opcional: banner decorativo
+        if interaction.guild.icon:
+            embed.set_thumbnail(url=interaction.guild.icon.url)
+        embed.set_footer(text="Rogerinho Pro • Pagamento processado pelo Stripe")
 
         # ── Botões ─────────────────────────────────────────────────────────────
         view = discord.ui.View()
