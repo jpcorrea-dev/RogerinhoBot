@@ -291,13 +291,18 @@ async def comando_ativar_premium(ctx, guild_id: str = None, dias: int = 30):
         await ctx.send(f"❌ Erro ao ativar: {e}")
 
 # --- LOGICA DO WEBHOOK 
-@app.route('/webhook', methods=['POST'])
+@app.route('/webhook', methods=['POST', 'GET'])
 def stripe_webhook():
+    if request.method == 'GET':
+        return jsonify(status="ok"), 200
+    
     payload    = request.data
-    sig_header = request.headers.get('STRIPE_SIGNATURE')
+    sig_header = request.headers.get('Stripe-Signature')
 
     if not sig_header:
         return jsonify(error="assinatura ausente"), 400
+
+    # resto do código...
 
     try:
         event = stripe.Webhook.construct_event(
@@ -351,6 +356,7 @@ Thread(target=run_webhook).start()
 async def on_ready():
     await database.init_db()
     print("✅ Rogerinho Online v2.0.0!")
+    print(f"WEBHOOK_SECRET carregado: {os.getenv('STRIPE_WEBHOOK_SECRET')[:8]}...", flush=True)
     carregar_skins_essenciais() 
     if not bot.verificar_promos_pagas.is_running():       bot.verificar_promos_pagas.start()
     if not bot.verificar_epic_gratis.is_running():        bot.verificar_epic_gratis.start()
