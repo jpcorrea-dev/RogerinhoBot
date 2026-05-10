@@ -117,6 +117,10 @@ TEXTOS = {
         "missoes_rodape": "Resetam todo dia à meia-noite",
         "boost_ativo": "⚡ Boost 2x ativo até {hora}!",
         "voz_coins": "🎙️ +{coins} Roger Coins por ficar em voz!",
+        # Premium
+        "premium_embed_titulo": "👑 Rogerinho Pro",
+        "premium_embed_desc": "Eleve seu servidor ao próximo nível.",
+        "botao_assinar": "👑 Assinar Rogerinho Pro",
     },
     "en": {
         "idioma_alterado": "✅ Language set to **English**!",
