@@ -90,13 +90,15 @@ async def premium(interaction: discord.Interaction):
 
     try:
         checkout_session = stripe.checkout.Session.create(
-            line_items=[{"price": os.getenv("STRIPE_PRICE_ID"), "quantity": 1}],
-            mode="subscription",
-            client_reference_id=guild_id,
-            success_url=os.getenv("STRIPE_SUCCESS_URL", "https://rogerinho-bot.vercel.app/sucesso"),
-            cancel_url=os.getenv("STRIPE_CANCEL_URL",   "https://rogerinho-bot.vercel.app/#precos"),
-            metadata={"guild_id": guild_id}
+           line_items=[{"price": os.getenv("STRIPE_PRICE_ID"), "quantity": 1}],
+           mode="subscription",
+           client_reference_id=guild_id,
+           success_url=os.getenv("STRIPE_SUCCESS_URL", "https://rogerinho-bot.vercel.app/sucesso"),
+           cancel_url=os.getenv("STRIPE_CANCEL_URL",   "https://rogerinho-bot.vercel.app/#precos"),
+           metadata={"guild_id": guild_id},
+           subscription_data={"metadata": {"guild_id": guild_id}}
         )
+        
 
         # ── Embed principal ────────────────────────────────────────────────────
         embed = discord.Embed(
@@ -318,6 +320,23 @@ def stripe_webhook():
             print(f"✅ Webhook: Premium ativado para {guild_id}", flush=True)
         else:
             print("⚠️ Webhook: Evento recebido, mas client_reference_id está VAZIO!", flush=True)
+
+    if event["type"] == "invoice.payment_succeeded":
+        invoice = event["data"]["object"]
+
+    if invoice.get("billing_reason") == "subscription_cycle":
+        guild_id = invoice.get("metadata", {}).get("guild_id")
+        # Fallback: busca pelo subscription ID
+        if not guild_id:
+            sub_id = invoice.get("subscription")
+            if sub_id:
+                sub = stripe.Subscription.retrieve(sub_id)
+                guild_id = sub.get("metadata", {}).get("guild_id")
+        if guild_id:
+            bot.loop.create_task(ativar_premium(guild_id, dias=30))
+            print(f"✅ Renovação: Premium renovado para {guild_id}", flush=True)
+        else:
+            print("⚠️ Renovação: guild_id não encontrado na fatura!", flush=True)
 
     return {'status': 'success'}, 200
             
