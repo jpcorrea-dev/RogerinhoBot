@@ -93,7 +93,7 @@ async def premium(interaction: discord.Interaction):
            line_items=[{"price": os.getenv("STRIPE_PRICE_ID"), "quantity": 1}],
            mode="subscription",
            client_reference_id=guild_id,
-           success_url=os.getenv("STRIPE_SUCCESS_URL", "https://rogerinho-bot.vercel.app/sucesso"),
+           success_url=os.getenv("STRIPE_SUCCESS_URL", "https://rogerinho-bot.vercel.app/sucesso.html"),
            cancel_url=os.getenv("STRIPE_CANCEL_URL",   "https://rogerinho-bot.vercel.app/#precos"),
            metadata={"guild_id": guild_id},
            subscription_data={"metadata": {"guild_id": guild_id}}
