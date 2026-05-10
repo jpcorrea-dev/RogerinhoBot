@@ -295,7 +295,7 @@ async def comando_ativar_premium(ctx, guild_id: str = None, dias: int = 30):
 def stripe_webhook():
     if request.method == 'GET':
         return jsonify(status="ok"), 200
-    
+
     payload    = request.data
     sig_header = request.headers.get('Stripe-Signature')
 
@@ -315,8 +315,8 @@ def stripe_webhook():
 
     if event['type'] == 'checkout.session.completed':
         session  = event['data']['object']
-        guild_id = session.get('client_reference_id')  # ← fix aqui
-        print(f"DEBUG: Session id -> {session.get('id')}", flush=True)
+        guild_id = session['client_reference_id'] if 'client_reference_id' in session else None
+        print(f"DEBUG: Session id -> {session['id']}", flush=True)
         print(f"DEBUG: Guild ID  -> {guild_id}", flush=True)
         if guild_id:
             bot.loop.create_task(ativar_premium(guild_id, dias=30))
@@ -325,14 +325,17 @@ def stripe_webhook():
             print("⚠️ Webhook: client_reference_id VAZIO!", flush=True)
 
     elif event['type'] == 'invoice.payment_succeeded':
-        invoice = event['data']['object']
-        if invoice.get("billing_reason") == "subscription_cycle":
-            guild_id = invoice.get("metadata", {}).get("guild_id")
+        invoice  = event['data']['object']
+        billing  = invoice['billing_reason'] if 'billing_reason' in invoice else None
+        if billing == "subscription_cycle":
+            metadata = invoice['metadata'] if 'metadata' in invoice else {}
+            guild_id = metadata['guild_id'] if 'guild_id' in metadata else None
             if not guild_id:
-                sub_id = invoice.get("subscription")
+                sub_id = invoice['subscription'] if 'subscription' in invoice else None
                 if sub_id:
                     sub      = stripe.Subscription.retrieve(sub_id)
-                    guild_id = sub.get("metadata", {}).get("guild_id")
+                    meta2    = sub['metadata'] if 'metadata' in sub else {}
+                    guild_id = meta2['guild_id'] if 'guild_id' in meta2 else None
             if guild_id:
                 bot.loop.create_task(ativar_premium(guild_id, dias=30))
                 print(f"✅ Renovação: Premium renovado para {guild_id}", flush=True)
