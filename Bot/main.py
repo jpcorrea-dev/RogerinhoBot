@@ -290,53 +290,51 @@ async def comando_ativar_premium(ctx, guild_id: str = None, dias: int = 30):
     except Exception as e:
         await ctx.send(f"❌ Erro ao ativar: {e}")
 
-# --- LOGICA DO WEBHOOK (COLOQUE ANTES DO ON_READY) ---
+# --- LOGICA DO WEBHOOK 
 @app.route('/webhook', methods=['POST'])
 def stripe_webhook():
-    payload = request.data
+    payload    = request.data
     sig_header = request.headers.get('STRIPE_SIGNATURE')
+
+    if not sig_header:
+        return jsonify(error="assinatura ausente"), 400
+
     try:
-        # Tenta construir o evento do Stripe
         event = stripe.Webhook.construct_event(
             payload, sig_header, os.getenv("STRIPE_WEBHOOK_SECRET")
         )
-    except Exception as e:
-
-        print(f"❌ ERRO CRÍTICO NO WEBHOOK: {str(e)}", flush=True)
-
+    except stripe.error.SignatureVerificationError as e:
+        print(f"❌ Assinatura inválida: {e}", flush=True)
         return jsonify(success=False, error=str(e)), 400
-    
-    if event['type'] == 'checkout.session.completed':
-        session = event['data']['object']
-        
-        # Notação correta para objetos do Stripe SDK
-        guild_id = getattr(session, 'client_reference_id', None)
-        
-        print(f"DEBUG: Session object id -> {session.id}", flush=True)
-        print(f"DEBUG: Guild ID extraído -> {guild_id}", flush=True)
+    except Exception as e:
+        print(f"❌ Erro inesperado no webhook: {e}", flush=True)
+        return jsonify(success=False, error=str(e)), 400
 
+    if event['type'] == 'checkout.session.completed':
+        session  = event['data']['object']
+        guild_id = getattr(session, 'client_reference_id', None)
+        print(f"DEBUG: Session id -> {session.id}", flush=True)
+        print(f"DEBUG: Guild ID  -> {guild_id}", flush=True)
         if guild_id:
             bot.loop.create_task(ativar_premium(guild_id, dias=30))
             print(f"✅ Webhook: Premium ativado para {guild_id}", flush=True)
         else:
-            print("⚠️ Webhook: Evento recebido, mas client_reference_id está VAZIO!", flush=True)
+            print("⚠️ Webhook: client_reference_id VAZIO!", flush=True)
 
-    if event["type"] == "invoice.payment_succeeded":
-        invoice = event["data"]["object"]
-
-    if invoice.get("billing_reason") == "subscription_cycle":
-        guild_id = invoice.get("metadata", {}).get("guild_id")
-        # Fallback: busca pelo subscription ID
-        if not guild_id:
-            sub_id = invoice.get("subscription")
-            if sub_id:
-                sub = stripe.Subscription.retrieve(sub_id)
-                guild_id = sub.get("metadata", {}).get("guild_id")
-        if guild_id:
-            bot.loop.create_task(ativar_premium(guild_id, dias=30))
-            print(f"✅ Renovação: Premium renovado para {guild_id}", flush=True)
-        else:
-            print("⚠️ Renovação: guild_id não encontrado na fatura!", flush=True)
+    elif event['type'] == 'invoice.payment_succeeded':  # ← elif, não if separado
+        invoice = event['data']['object']
+        if invoice.get("billing_reason") == "subscription_cycle":
+            guild_id = invoice.get("metadata", {}).get("guild_id")
+            if not guild_id:
+                sub_id = invoice.get("subscription")
+                if sub_id:
+                    sub      = stripe.Subscription.retrieve(sub_id)
+                    guild_id = sub.get("metadata", {}).get("guild_id")
+            if guild_id:
+                bot.loop.create_task(ativar_premium(guild_id, dias=30))
+                print(f"✅ Renovação: Premium renovado para {guild_id}", flush=True)
+            else:
+                print("⚠️ Renovação: guild_id não encontrado!", flush=True)
 
     return {'status': 'success'}, 200
             
