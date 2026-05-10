@@ -302,8 +302,6 @@ def stripe_webhook():
     if not sig_header:
         return jsonify(error="assinatura ausente"), 400
 
-    # resto do código...
-
     try:
         event = stripe.Webhook.construct_event(
             payload, sig_header, os.getenv("STRIPE_WEBHOOK_SECRET")
@@ -317,8 +315,8 @@ def stripe_webhook():
 
     if event['type'] == 'checkout.session.completed':
         session  = event['data']['object']
-        guild_id = getattr(session, 'client_reference_id', None)
-        print(f"DEBUG: Session id -> {session.id}", flush=True)
+        guild_id = session.get('client_reference_id')  # ← fix aqui
+        print(f"DEBUG: Session id -> {session.get('id')}", flush=True)
         print(f"DEBUG: Guild ID  -> {guild_id}", flush=True)
         if guild_id:
             bot.loop.create_task(ativar_premium(guild_id, dias=30))
@@ -326,7 +324,7 @@ def stripe_webhook():
         else:
             print("⚠️ Webhook: client_reference_id VAZIO!", flush=True)
 
-    elif event['type'] == 'invoice.payment_succeeded':  # ← elif, não if separado
+    elif event['type'] == 'invoice.payment_succeeded':
         invoice = event['data']['object']
         if invoice.get("billing_reason") == "subscription_cycle":
             guild_id = invoice.get("metadata", {}).get("guild_id")
