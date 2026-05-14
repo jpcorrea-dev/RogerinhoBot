@@ -278,7 +278,7 @@ async def iniciar(interaction: discord.Interaction, modo: app_commands.Choice[st
 
 
 @bot.command(name="ativar_premium")
-@commands.is_owner() # Garante que só VOCÊ pode usar para testar
+@commands.is_owner() 
 async def comando_ativar_premium(ctx, guild_id: str = None, dias: int = 30):
     # Se você não passar um ID, ele usa o ID do servidor atual
     alvo_id = guild_id or str(ctx.guild.id)
@@ -289,6 +289,12 @@ async def comando_ativar_premium(ctx, guild_id: str = None, dias: int = 30):
         await ctx.send(f"✅ **Premium Ativado!**\nServidor: `{alvo_id}`\nDuração: `{dias} dias`.")
     except Exception as e:
         await ctx.send(f"❌ Erro ao ativar: {e}")
+
+@bot.command(name="servidores")
+@commands.is_owner()
+async def servidores(ctx):
+    lista = "\n".join([f"{g.name} — `{g.id}`" for g in bot.guilds])
+    await ctx.send(f"**Servidores ({len(bot.guilds)}):**\n{lista}")
 
 # --- LOGICA DO WEBHOOK 
 @app.route('/webhook', methods=['POST', 'GET'])
