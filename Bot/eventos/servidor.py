@@ -4,6 +4,7 @@ from i18n import t
 
 def registrar(bot):
 
+
     @bot.event
     async def on_guild_join(guild):
         print(f"--- 🚀 NOVO SERVIDOR: {guild.name} ({guild.id}) ---")
@@ -18,6 +19,11 @@ def registrar(bot):
                 embed.set_footer(text=await t(guild_id,"join_rodape"))
                 await canal.send(embed=embed)
                 break
+
+    @bot.event
+    async def on_guild_remove(guild):
+        guild_id = str(guild.id)
+        print(f"⚠️ Bot removido do servidor: {guild.name} ({guild_id})", flush=True)
 
     @bot.event
     async def on_guild_channel_delete(channel):
