@@ -250,6 +250,6 @@ async def gerar_loja_canvas(itens, pagina, total_paginas, idioma, skin_pt, skin_
         )
 
     buffer = io.BytesIO()
-    fundo.save(buffer, format="PNG", optimize=True)
+    fundo.save(buffer, format="PNG")
     buffer.seek(0)
     return buffer
