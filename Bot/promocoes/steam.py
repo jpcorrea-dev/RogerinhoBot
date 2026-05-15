@@ -55,32 +55,20 @@ def registrar_tasks(bot):
                     data = info.get("data", {})
 
                     # --- FILTRO DE CONTEÚDO ADULTO CALIBRADO ---
-                    # Mantemos apenas o que é exclusivo de jogos pornográficos
-                    NOTAS_BLOQUEADAS = [
-                        "adult only sexual content",
-                        "explicit sexual content"
-                    ]
-                    
+                    NOTAS_BLOQUEADAS = ["adult only sexual content", "explicit sexual content"]
                     content_ids   = data.get("content_descriptors", {}).get("ids", [])
                     content_notes = (data.get("content_descriptors", {}).get("notes") or "").lower()
                     generos       = [g.get("description", "").lower() for g in data.get("genres", [])]
 
-                    # Explicação técnica:
-                    # 4: ID da Steam para 'Explicit Sexual Content' (O selo 'Adult Only')
-                    # 'hentai': Filtra por gênero/tag direta
-                    # NOTAS_BLOQUEADAS: Filtra as frases que você viu que aparecem antes do jogo
                     bloqueado = (
                         4 in content_ids 
                         or "hentai" in generos 
                         or any(n in content_notes for n in NOTAS_BLOQUEADAS)
                     )
                     
-                    if bloqueado:
-                        continue
-                    # ---------------------------------
+                    if bloqueado: continue
                     
-                    if data.get("release_date", {}).get("coming_soon", False):
-                        continue
+                    if data.get("release_date", {}).get("coming_soon", False): continue
                     price = data.get("price_overview")
                     if not price:
                         if data.get("is_free"):
@@ -110,17 +98,13 @@ def registrar_tasks(bot):
         async with aiohttp.ClientSession(headers=headers) as session:
             featured = await buscar_featured(session)
             todos_ids = await buscar_ids_em_promo(session)  
-            
-            # Unifica os IDs garantindo que todos passem pelo filtro do buscar_precos_lote
             todos_ids_unicos = list(set(list(featured.keys()) + todos_ids))
-            
             jogos_busca = {}
             for i in range(0, len(todos_ids_unicos), 5):
                 lote = todos_ids_unicos[i:i+5]
                 resultado = await buscar_precos_lote(session, lote)
                 jogos_busca.update(resultado)
                 await asyncio.sleep(1)
-                
         return list(jogos_busca.values())
 
     async def enviar_card_jogo(canal, jogo, guild_id):
@@ -131,8 +115,10 @@ def registrar_tasks(bot):
         preco_original = jogo.get("original_price", 0)
         preco_final    = jogo.get("final_price", 0)
         desconto       = jogo.get("discount_percent", 0)
+        
         view = View()
         view.add_item(Button(label=await t(guild_id, "botao_steam"), url=link))
+
         if preco_final == 0:
             embed = discord.Embed(title=nome, color=0xFFD700)
             embed.add_field(name=await t(guild_id,"promo_por"), value=await t(guild_id,"promo_gratis"), inline=True)
@@ -142,8 +128,12 @@ def registrar_tasks(bot):
             embed.add_field(name=await t(guild_id,"promo_de"), value=f"~~R$ {preco_original/100:.2f}~~", inline=True)
             embed.add_field(name=await t(guild_id,"promo_por"), value=f"**R$ {preco_final/100:.2f}**", inline=True)
             conteudo = None
+        
+        embed.set_thumbnail(url="https://logospng.org/download/steam/steam-512.png")
+        
         if imagem: embed.set_image(url=imagem)
         embed.set_footer(text="Rogerinho Econômico -- V2.0.0", icon_url=bot.user.display_avatar.url)
+        
         await canal.send(content=conteudo, embed=embed, view=view)
         await asyncio.sleep(0.5)
 
@@ -193,11 +183,11 @@ def registrar_tasks(bot):
 
     @tasks.loop(hours=1)
     async def verificar_promos_pagas(especifico_canal=None):
+        tarefas = [] # Correção crucial: definida aqui fora
         if especifico_canal:
-            await processar_promos(str(especifico_canal.guild.id), [especifico_canal.id])
+            tarefas.append(processar_promos(str(especifico_canal.guild.id), [especifico_canal.id]))
         else:
             rows = await database.db_select("config_canais")
-            tarefas = []
             for row in rows:
                 if row.get("canal_steam"):
                     tarefas.append(processar_promos(row["guild_id"], [row["canal_steam"]]))

@@ -19,12 +19,15 @@ def registrar_tasks(bot):
                 ofertas = promos['promotionalOffers'][0]['promotionalOffers']
                 is_free = any(o['discountSetting']['discountPercentage'] == 100 for o in ofertas)
                 if not is_free: continue
+                
                 rows = await database.db_select("promos", {"id_jogo": id_jogo_str, "guild_id": guild_id})
                 if rows: continue
+                
                 slug   = jogo.get('productSlug') or jogo.get('catalogNs',{}).get('mappings',[{}])[0].get('pageSlug')
                 link   = f"https://store.epicgames.com/pt-BR/p/{slug}"
                 imagem = next((img['url'] for img in jogo['keyImages']
                                if img['type'] in ['OfferImageWide','Thumbnail']), None)
+                
                 data_fim = None
                 try:
                     offer = jogo['promotions']['promotionalOffers'][0]['promotionalOffers'][0]
@@ -39,14 +42,22 @@ def registrar_tasks(bot):
                                  "julho","agosto","setembro","outubro","novembro","dezembro"]
                         data_fim = f"{dt.day} de {meses[dt.month-1]}"
                 except Exception: pass
+                
                 embed = discord.Embed(title=(await t(guild_id,"epic_jogo_gratis")).format(nome=nome_do_jogo),
                                       url=link, color=0x5865F2)
+                # Logo PNG padronizada da Epic Games
+                embed.set_thumbnail(url="https://logospng.org/download/epic-games/epic-games-512.png")
+                
                 embed.add_field(name=await t(guild_id,"promo_por"), value=await t(guild_id,"promo_gratis"), inline=True)
-                if data_fim: embed.add_field(name=await t(guild_id,"epic_ate"), value=f"⏳ {data_fim}", inline=True)
+                if data_fim: 
+                    embed.add_field(name=await t(guild_id,"epic_ate"), value=f"⏳ {data_fim}", inline=True)
+                
                 if imagem: embed.set_image(url=imagem)
                 embed.set_footer(text="Rogerinho Econômico -- V2.0.0", icon_url=bot.user.display_avatar.url)
+                
                 view = View()
                 view.add_item(Button(label=await t(guild_id,"botao_epic"), url=link))
+                
                 for cid in canais_ids:
                     canal = bot.get_channel(cid)
                     if canal:
@@ -54,6 +65,7 @@ def registrar_tasks(bot):
                             await canal.send(embed=embed, view=view)
                             await asyncio.sleep(1)
                         except Exception: continue
+                
                 await database.db_insert("promos", {
                     "id_jogo": id_jogo_str, "guild_id": guild_id,
                     "preco_visto": 0.0, "nome_jogo": nome_do_jogo
@@ -63,23 +75,23 @@ def registrar_tasks(bot):
 
     @tasks.loop(hours=1)
     async def verificar_epic_gratis(especifico_canal=None):
+        tarefas = [] # Correção crucial: definida aqui fora
         try:
             url = "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=pt-BR&country=BR&allowCountries=BR"
             async with aiohttp.ClientSession() as session:
                 async with session.get(url) as r:
                     dados_api = await r.json()
                     jogos = dados_api['data']['Catalog']['searchStore']['elements']
+            
             if especifico_canal:
-                await processar_epic(str(especifico_canal.guild.id), [especifico_canal.id], jogos)
+                tarefas.append(processar_epic(str(especifico_canal.guild.id), [especifico_canal.id], jogos))
             else:
                 rows = await database.db_select("config_canais")
-                tarefas = []
                 for row in rows:
                     if row.get("canal_epic"):
                         tarefas.append(processar_epic(row["guild_id"], [row["canal_epic"]], jogos))
             if tarefas:
                 await asyncio.gather(*tarefas, return_exceptions=True)
-
         except Exception as e:
             print(f"❌ Erro ao buscar Epic: {e}")
 
