@@ -1,6 +1,7 @@
 import discord
 from discord import app_commands
 import database
+import time
 from economia.premium import verificar_premium
 
 def registrar(bot):
@@ -68,14 +69,38 @@ def registrar(bot):
         # Coleta de dados
         ativo = config.get("gartic_ativo", True) if config else True
         canal_id = config.get("gartic_canal_id") if config else None
-        tem_pro = await verificar_premium(guild_id)
         ping = round(interaction.client.latency * 1000)
-        
+
+        # Busca dados reais do premium no banco
+        rows = await database.db_select("premium", {"guild_id": guild_id})
+        agora = int(time.time())
+        tem_pro = False
+        expira_em = 0
+        if rows:
+            row = rows[0]
+            expira_em = int(row.get("expira_em", 0))
+            tem_pro = bool(row.get("ativo")) and expira_em > agora
+            # Se o registro diz ativo mas já expirou, corrige automaticamente
+            if bool(row.get("ativo")) and expira_em <= agora:
+                await database.db_update(
+                    "premium",
+                    {"guild_id": guild_id},
+                    {"ativo": False, "expira_em": 0}
+                )
+
         # Formatação
         canal_txt = f"📍 <#{canal_id}>" if canal_id else "🌍 Todos os canais"
         status_emoji = "🟢" if ativo else "🔴"
         status_txt = "Tudo Normal" if ativo else "Sistema Desativado"
         cor_ping = 0x00FF00 if ping < 150 else (0xFFFF00 if ping < 300 else 0xFF0000)
+
+        # Linha do plano com data de expiração
+        if tem_pro and expira_em:
+            dias_restantes = max(0, (expira_em - agora) // 86400)
+            horas_restantes = max(0, ((expira_em - agora) % 86400) // 3600)
+            plano_txt = f"`💎 PREMIUM` — expira <t:{expira_em}:D> ({dias_restantes}d {horas_restantes}h restantes)"
+        else:
+            plano_txt = "`🆓 FREE`"
 
         embed = discord.Embed(
             title="📊 Status do Sistema | Rogerinho",
@@ -83,19 +108,15 @@ def registrar(bot):
             color=cor_ping
         )
 
-        # O SEGREDO DO ALINHAMENTO: Texto colado na aspa tripla sem espaços
-        val_conexao = f"""```yaml
-Ping: {ping}ms
-Versão: 3.11-Stable```"""
-        
+        val_conexao = f"""```yaml\nPing: {ping}ms\nVersão: 3.11-Stable```"""
         embed.add_field(name="📡 Conexão", value=val_conexao, inline=False)
 
         detalhes = (
             f"**Status:** {status_emoji} {status_txt}\n"
             f"**Canal:** {canal_txt}\n"
-            f"**Plano:** {'`💎 PREMIUM`' if tem_pro else '`🆓 FREE`'}"
+            f"**Plano:** {plano_txt}"
         )
-        embed.add_field(name="⚙️ Configurações", value=detalhes, inline=True)
+        embed.add_field(name="⚙️ Configurações", value=detalhes, inline=False)
 
         embed.set_footer(text=f"ID: {guild_id}")
         embed.set_thumbnail(url=interaction.client.user.display_avatar.url)
