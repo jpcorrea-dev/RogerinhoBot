@@ -328,6 +328,7 @@ def registrar(bot):
 
         async def enviar_pagina(ctx_or_interaction, pagina: int):
             """Gera (ou usa cache) e envia/edita a imagem da loja."""
+
             skin_ativa = skin_pt if idioma == "pt" else skin_en
             url_imagem = None
 
@@ -340,32 +341,74 @@ def registrar(bot):
 
             if cache:
                 url_candidata = cache[0]["url_anexo"]
-                # FIX: verifica se a URL do CDN do Discord ainda está válida
+
+                # Verifica se a URL ainda está válida
                 try:
                     async with aiohttp.ClientSession() as session:
                         async with session.head(
                             url_candidata,
                             timeout=aiohttp.ClientTimeout(total=3)
                         ) as resp:
+
                             if resp.status == 200:
                                 url_imagem = url_candidata
                             else:
                                 print(f"[CACHE] URL expirada para {guild_id} p{pagina}, regenerando...")
                                 await invalidar_cache_loja(guild_id)
+
                 except Exception:
                     await invalidar_cache_loja(guild_id)
 
-            # Se não tem cache válido, gera a imagem e guarda no canal de cache
+            # Se não tiver cache válido
             if not url_imagem:
-                buffer      = await gerar_loja_canvas(itens, pagina, total_paginas, idioma, skin_pt, skin_en)
+
+                embed_loading = discord.Embed(
+                    title="🏪 Carregando Loja...",
+                    description=(
+                        "ㅤ\n"
+                        "🐱 **Os gatinhos do Rogerinho estão organizando os produtos...**\n\n"
+                        "ㅤ  `A primeira geração pode levar alguns segundos ☕`\n"
+                        "ㅤ"
+                    ),
+                    color=0xF1C40F
+                )
+
+                embed_loading.set_image(
+                    url="https://media4.giphy.com/media/v1.Y2lkPTc5MGI3NjExcjR4bzJhNHo2ZWR3dDZteWNndThramR4MXF1NWVycnB0dXNiY2JlNCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/LHZyixOnHwDDy/giphy.gif"
+                )
+
+                msg_loading = await ctx.send(embed=embed_loading)
+
+                # Gera canvas
+                buffer = await gerar_loja_canvas(
+                    itens,
+                    pagina,
+                    total_paginas,
+                    idioma,
+                    skin_pt,
+                    skin_en
+                )
+
+                # Busca canal de cache
                 canal_cache = bot.get_channel(ID_CANAL_CACHE)
+
                 if not canal_cache:
                     canal_cache = await bot.fetch_channel(ID_CANAL_CACHE)
 
-                file  = discord.File(fp=buffer, filename=f"loja_{guild_id}_{pagina}.png")
-                msg_c = await canal_cache.send(content=f"Cache: {guild_id}", file=file)
+                # Envia imagem para o canal de cache
+                file = discord.File(
+                    fp=buffer,
+                    filename=f"loja_{guild_id}_{pagina}.png"
+                )
+
+                msg_c = await canal_cache.send(
+                    content=f"Cache: {guild_id}",
+                    file=file
+                )
+
                 url_imagem = msg_c.attachments[0].url
 
+                # Salva no banco
                 await database.db_insert("cache_loja", {
                     "guild_id":   guild_id,
                     "pagina":     pagina,
@@ -373,29 +416,52 @@ def registrar(bot):
                     "url_anexo":  url_imagem
                 })
 
-            itens_pg = itens[pagina * SLOTS_POR_PAGINA:(pagina + 1) * SLOTS_POR_PAGINA]
+                # Remove loading
+                await msg_loading.delete()
+
+            itens_pg = itens[
+                pagina * SLOTS_POR_PAGINA:
+                (pagina + 1) * SLOTS_POR_PAGINA
+            ]
+
             view = LojaView(
-                itens_pg, itens, guild_id, pagina,
-                total_paginas, pagina_atual, bot, enviar_pagina
+                itens_pg,
+                itens,
+                guild_id,
+                pagina,
+                total_paginas,
+                pagina_atual,
+                bot,
+                enviar_pagina
             )
 
             if isinstance(ctx_or_interaction, discord.Interaction):
-                # FIX: usa edit_original_response (funciona após defer())
+
                 await ctx_or_interaction.edit_original_response(
-                    content=url_imagem, view=view
+                    content=url_imagem,
+                    view=view
                 )
+
             else:
-                await ctx_or_interaction.send(content=url_imagem, view=view)
+
+                await ctx_or_interaction.send(
+                    content=url_imagem,
+                    view=view
+                )
 
         await enviar_pagina(ctx, 0)
 
+
     @loja.error
     async def loja_error(ctx, error):
+
         if isinstance(error, commands.CommandOnCooldown):
+
             await ctx.send(
                 f"⚠️ **Calma lá!** Tente novamente em {error.retry_after:.1f}s.",
                 delete_after=5
             )
+
 
 
 # ── Botão de Compra ───────────────────────────────────────────────────────────
