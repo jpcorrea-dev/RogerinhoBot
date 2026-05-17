@@ -159,9 +159,35 @@ async def iniciar_jogo(canal, jogadores, guild_id):
         ))
         await asyncio.sleep(15)
 
-    # 3. Votação
-    view_votacao = VotacaoView(jogadores, impostor, guild_id)
-    await criar_menu_votacao(view_votacao, jogadores)
+    # 3. Votação — filtra jogadores que saíram do servidor durante o jogo
+    jogadores_validos = []
+    for j in jogadores:
+        try:
+            membro = canal.guild.get_member(j.id)
+            if membro is not None:
+                jogadores_validos.append(j)
+        except Exception:
+            pass
+
+    # Se o impostor saiu, avisa e encerra (vitória dos inocentes)
+    if impostor not in jogadores_validos:
+        await canal.send(embed=discord.Embed(
+            title="🕵️ O Impostor fugiu!",
+            description=f"**{impostor.display_name}** saiu do servidor durante a partida.\n🏆 **Vitória dos Tripulantes!**\n\n🔍 A palavra era: **{palavra.upper()}**",
+            color=0x00FF00
+        ))
+        return
+
+    # Se ficaram menos de 3 jogadores válidos, não dá pra votar
+    if len(jogadores_validos) < 3:
+        await canal.send(embed=discord.Embed(
+            description="❌ Jogadores insuficientes para a votação. Partida encerrada.",
+            color=0xFF0000
+        ))
+        return
+
+    view_votacao = VotacaoView(jogadores_validos, impostor, guild_id)
+    await criar_menu_votacao(view_votacao, jogadores_validos)
     await canal.send(
         embed=discord.Embed(
             title=await t(guild_id, "votacao_titulo"),
@@ -182,7 +208,7 @@ async def iniciar_jogo(canal, jogadores, guild_id):
     detalhes_votos = {}
     for autor_id, votado_id in view_votacao.votos.items():
         contagem[votado_id] = contagem.get(votado_id, 0) + 1
-        autor_obj = next((m for m in jogadores if str(m.id) == str(autor_id)), None)
+        autor_obj = next((m for m in jogadores_validos if str(m.id) == str(autor_id)), None)
         if votado_id not in detalhes_votos:
             detalhes_votos[votado_id] = []
         if autor_obj:
@@ -190,20 +216,33 @@ async def iniciar_jogo(canal, jogadores, guild_id):
 
     texto_resumo = ""
     for v_id, quem_votou in detalhes_votos.items():
-        alvo = next((m for m in jogadores if str(m.id) == str(v_id)), None)
+        alvo = next((m for m in jogadores_validos if str(m.id) == str(v_id)), None)
         if alvo:
             texto_resumo += f"👤 **{alvo.display_name}**: {', '.join(quem_votou)}\n"
 
     vencedor_voto_id = max(contagem, key=contagem.get)
     votos_max        = contagem[vencedor_voto_id]
 
-    # Empate
+    # Empate = vitória do Impostor (votação dividida, ele escapou)
     if list(contagem.values()).count(votos_max) > 1:
-        await canal.send(embed=discord.Embed(
+        config_emp    = await database.get_config(guild_id)
+        idioma_emp    = config_emp.get("idioma", "pt") if config_emp else "pt"
+        buffer_emp    = await gerar_imagem_vitoria_final(jogadores_validos, impostor, False, idioma_emp)
+
+        embed_empate = discord.Embed(
             title=(await t(guild_id, "palavra_era")).format(palavra=palavra.upper()),
-            description=f"**{await t(guild_id, 'empate_titulo')}**\n\n{texto_resumo}",
-            color=0x808080
-        ))
+            description=(
+                f"⚖️ **Empate na votação — o Impostor escapou!**\n\n"
+                f"🕵️ O impostor era: **{impostor.display_name}**\n\n"
+                f"{texto_resumo}"
+            ),
+            color=0xFF0000
+        )
+        if buffer_emp:
+            embed_empate.set_image(url="attachment://resultado.png")
+            await canal.send(embed=embed_empate, file=discord.File(fp=buffer_emp, filename="resultado.png"))
+        else:
+            await canal.send(embed=embed_empate)
         return
 
     vitoria_inocentes = int(vencedor_voto_id) == impostor.id
@@ -211,7 +250,7 @@ async def iniciar_jogo(canal, jogadores, guild_id):
     config            = await database.get_config(guild_id)
     idioma_atual      = config.get("idioma", "pt") if config else "pt"
 
-    buffer = await gerar_imagem_vitoria_final(jogadores, impostor, vitoria_inocentes, idioma_atual)
+    buffer = await gerar_imagem_vitoria_final(jogadores_validos, impostor, vitoria_inocentes, idioma_atual)
 
     # Sem imagem: envia texto simples
     if buffer is None:
