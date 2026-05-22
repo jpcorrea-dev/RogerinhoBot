@@ -1,23 +1,22 @@
 import io
 import os
-import math
 import time
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# ── Paleta ────────────────────────────────────────────────────────────────────
-AZUL_ESCURO  = (15,  18,  40)    # fundo base
-AZUL_MEDIO   = (30,  35,  80)    # camada secundária
-AZUL_DISCORD = (88, 101, 242)    # accent principal
-AZUL_CLARO   = (114, 137, 218)   # accent suave
-ROXO         = (155,  89, 182)   # gradiente
-DOURADO      = (255, 215,   0)   # título e destaque
+# ── Paleta Premium ────────────────────────────────────────────────────────────
+AZUL_ESCURO  = (10,  12,  28)    # Fundo base profundo
+AZUL_MEDIO   = (20,  25,  60)    # Gradiente
+AZUL_DISCORD = (88, 101, 242) 
+AZUL_CLARO   = (114, 137, 218)   # Accent principal
+ROXO_VIBRANTE= (175,  70, 255)   # Gradiente de destaque
+DOURADO      = (255, 215,   0)   # Título e destaque
 BRANCO       = (255, 255, 255)
-CINZA_CLARO  = (185, 192, 220)
-CINZA_ESCURO = (80,  85, 110)
+CINZA_CLARO  = (200, 205, 230)
+CINZA_TEXTO  = (150, 155, 180)
 
-W, H = 620, 820
+W, H = 640, 880
 
 def carregar_fonte(tamanho, negrito=False):
     nomes = ["BebasNeue-Regular.ttf", "Jersey10-Regular.ttf"]
@@ -40,95 +39,107 @@ def limpar_texto(texto: str) -> str:
         and not (0xFE00 <= ord(c) <= 0xFE0F)
     )
 
-def desenhar_fundo(draw, img):
-    """Fundo com gradiente diagonal + partículas decorativas."""
-    # Gradiente vertical escuro → médio
-    for y in range(H):
-        t = y / H
-        r = int(AZUL_ESCURO[0] + (AZUL_MEDIO[0] - AZUL_ESCURO[0]) * t)
-        g = int(AZUL_ESCURO[1] + (AZUL_MEDIO[1] - AZUL_ESCURO[1]) * t)
-        b = int(AZUL_ESCURO[2] + (AZUL_MEDIO[2] - AZUL_ESCURO[2]) * t)
-        draw.line([(0, y), (W, y)], fill=(r, g, b))
 
-    # Círculo decorativo grande no canto superior direito (glow)
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    gd   = ImageDraw.Draw(glow)
-    for r in range(220, 0, -10):
-        alpha = int(18 * (1 - r / 220))
-        gd.ellipse([W - 180 - r, -r, W - 180 + r, r], fill=(*AZUL_DISCORD, alpha))
-    img.paste(glow, (0, 0), glow)
+def desenhar_fundo_premium(img):
+    """Fundo com gradiente radial e luzes neon (Efeito Vitrine)"""
+    draw = ImageDraw.Draw(img)
+    # Fundo escuro base
+    draw.rectangle([0, 0, W, H], fill=AZUL_ESCURO)
 
-    # Linha decorativa inferior
-    for r in range(180, 0, -8):
-        alpha = int(15 * (1 - r / 180))
-        gd2 = ImageDraw.Draw(Image.new("RGBA", (W, H), (0, 0, 0, 0)))
+    # Criando luzes neon borradas no fundo
+    glow_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    g_draw = ImageDraw.Draw(glow_layer)
+    
+    # Luz roxa no topo direito
+    g_draw.ellipse([W-300, -100, W+100, 300], fill=(*ROXO_VIBRANTE, 60))
+    # Luz azul no canto inferior esquerdo
+    g_draw.ellipse([-200, H-400, 200, H], fill=(*AZUL_DISCORD, 50))
+    
+    # Aplica um mega blur para espalhar a luz
+    glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(80))
+    img.paste(glow_layer, (0, 0), glow_layer)
 
-    # Pontos decorativos (estrelas)
+    # Partículas sutis
     import random
-    rng = random.Random(42)  # seed fixo para ser sempre igual
-    for _ in range(35):
-        x  = rng.randint(0, W)
-        y  = rng.randint(0, H // 2)
-        sz = rng.choice([1, 1, 1, 2])
-        al = rng.randint(40, 140)
+    rng = random.Random(42)
+    for _ in range(40):
+        x = rng.randint(0, W)
+        y = rng.randint(0, H)
+        sz = rng.choice([1, 2])
+        al = rng.randint(20, 100)
         draw.ellipse([x, y, x+sz, y+sz], fill=(*BRANCO, al))
 
-def desenhar_borda_card(draw):
-    """Borda arredondada com gradiente azul."""
-    raio = 24
-    espessura = 3
-    cor_borda = AZUL_DISCORD
+def criar_painel_glassmorphism(bg_img, x1, y1, x2, y2, raio=20, tint=(255, 255, 255, 10)):
+    """Cria o efeito de vidro fosco com sombra de profundidade."""
+    # 1. Sombra projetada (Drop shadow)
+    shadow = Image.new("RGBA", bg_img.size, (0, 0, 0, 0))
+    s_draw = ImageDraw.Draw(shadow)
+    s_draw.rounded_rectangle([x1+5, y1+15, x2+5, y2+15], radius=raio, fill=(0, 0, 0, 80))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(15))
+    bg_img.paste(shadow, (0, 0), shadow)
 
-    # Cantos arredondados
-    for i in range(espessura):
-        draw.rounded_rectangle(
-            [i, i, W - i - 1, H - i - 1],
-            radius=raio - i,
-            outline=(*cor_borda, 255 - i * 60),
-            width=1
-        )
+    # 2. Recorta e borra o fundo (Efeito de refração do vidro)
+    regiao = bg_img.crop((x1, y1, x2, y2))
+    regiao_borrada = regiao.filter(ImageFilter.GaussianBlur(12)).convert("RGBA")
 
-def desenhar_avatar_circular(img, avatar_bytes, cx, cy, raio=85):
-    """Cola o avatar circular com anel colorido."""
+    # 3. Cria a máscara arredondada e a película translúcida
+    vidro = Image.new("RGBA", (x2-x1, y2-y1), tint)
+    mask = Image.new("L", (x2-x1, y2-y1), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, x2-x1, y2-y1], radius=raio, fill=255)
+    
+    # Junta o fundo borrado com a película
+    painel_final = Image.alpha_composite(regiao_borrada, vidro)
+
+    # 4. Borda de brilho (Reflexo da luz no vidro)
+    borda = Image.new("RGBA", painel_final.size, (0, 0, 0, 0))
+    b_draw = ImageDraw.Draw(borda)
+    b_draw.rounded_rectangle([1, 1, x2-x1-2, y2-y1-2], radius=raio, outline=(255, 255, 255, 40), width=1)
+    painel_final = Image.alpha_composite(painel_final, borda)
+
+    # Cola no fundo principal
+    bg_img.paste(painel_final, (x1, y1), mask)
+
+def desenhar_avatar_premium(img, avatar_bytes, cx, cy, raio=95):
+    """Avatar com sombra projetada e anel neon grosso."""
     from PIL import Image as PILImage
     try:
         av = PILImage.open(io.BytesIO(avatar_bytes)).convert("RGBA").resize((raio*2, raio*2))
     except Exception:
         av = PILImage.new("RGBA", (raio*2, raio*2), AZUL_MEDIO)
 
-    # Anel externo — gradiente azul/roxo
-    anel = PILImage.new("RGBA", (raio*2 + 16, raio*2 + 16), (0, 0, 0, 0))
-    ad   = ImageDraw.Draw(anel)
-    for i in range(8):
-        t   = i / 8
-        r   = int(AZUL_DISCORD[0] + (ROXO[0] - AZUL_DISCORD[0]) * t)
-        g   = int(AZUL_DISCORD[1] + (ROXO[1] - AZUL_DISCORD[1]) * t)
-        b   = int(AZUL_DISCORD[2] + (ROXO[2] - AZUL_DISCORD[2]) * t)
-        ad.ellipse([i, i, anel.width-i, anel.height-i], outline=(r, g, b, 255), width=1)
+    # Sombra do avatar
+    shadow = PILImage.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).ellipse([cx-raio-10, cy-raio-5, cx+raio+10, cy+raio+25], fill=(0, 0, 0, 120))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(15))
+    img.paste(shadow, (0, 0), shadow)
 
-    img.paste(anel, (cx - raio - 8, cy - raio - 8), anel)
-
-    # Máscara circular
+    # Máscara e colagem do avatar
     mask = PILImage.new("L", (raio*2, raio*2), 0)
     ImageDraw.Draw(mask).ellipse([0, 0, raio*2, raio*2], fill=255)
     av.putalpha(mask)
     img.paste(av, (cx - raio, cy - raio), av)
 
-def desenhar_caixa(draw, x1, y1, x2, y2, cor_fundo=(255,255,255,18), cor_borda=None, raio=12):
-    """Caixa com fundo semitransparente."""
-    overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    od      = ImageDraw.Draw(overlay)
-    od.rounded_rectangle([x1, y1, x2, y2], radius=raio, fill=cor_fundo)
-    if cor_borda:
-        od.rounded_rectangle([x1, y1, x2, y2], radius=raio, outline=cor_borda, width=2)
-    return overlay
+    # Anel Neon
+    anel = PILImage.new("RGBA", img.size, (0, 0, 0, 0))
+    a_draw = ImageDraw.Draw(anel)
+    espessura = 6
+    a_draw.ellipse([cx-raio-espessura//2, cy-raio-espessura//2, cx+raio+espessura//2, cy+raio+espessura//2], outline=AZUL_DISCORD, width=espessura)
+    img.paste(anel, (0, 0), anel)
 
-def desenhar_linha_info(draw, y, icone, label, valor, fonte_label, fonte_valor):
-    """Linha de informação: ícone + label à esquerda, valor à direita."""
-    pad = 38
-    draw.text((pad, y), limpar_texto(icone), fill=AZUL_CLARO, font=fonte_label)
-    draw.text((pad + 30, y), limpar_texto(label), fill=CINZA_CLARO, font=fonte_label)
-    draw.text((W - pad, y), limpar_texto(valor), fill=BRANCO, font=fonte_valor, anchor="ra")
+def desenhar_texto_sombra(draw, xy, texto, font, fill, anchor="la"):
+    """Desenha texto com uma leve sombra para garantir leitura 100% nítida."""
+    x, y = xy
+    draw.text((x+2, y+2), texto, fill=(0, 0, 0, 180), font=font, anchor=anchor)
+    draw.text((x, y), texto, fill=fill, font=font, anchor=anchor)
+
+def desenhar_barra_progresso(draw, x, y, w, h, progresso, cor_fill):
+    """Desenha uma barra de progresso arredondada."""
+    # Fundo da barra
+    draw.rounded_rectangle([x, y, x+w, y+h], radius=h//2, fill=(0, 0, 0, 100))
+    # Preenchimento
+    if progresso > 0:
+        fill_w = max(h, int(w * progresso)) # Minimo é o tamanho do raio
+        draw.rounded_rectangle([x, y, x+fill_w, y+h], radius=h//2, fill=cor_fill)
 
 async def gerar_perfil_canvas(
     usuario_nome: str,
@@ -145,132 +156,91 @@ async def gerar_perfil_canvas(
     img  = Image.new("RGBA", (W, H), AZUL_ESCURO)
     draw = ImageDraw.Draw(img)
 
-    # Fundo
-    desenhar_fundo(draw, img)
+    # 1. Fundo Premium
+    desenhar_fundo_premium(img)
 
     # Fontes
-    fonte_titulo_grande = carregar_fonte(52)
-    fonte_titulo_medio  = carregar_fonte(36)
-    fonte_nome          = carregar_fonte(38)
-    fonte_label         = carregar_fonte(26)
-    fonte_valor         = carregar_fonte(30)
-    fonte_pequena       = carregar_fonte(22)
+    f_nome   = carregar_fonte(44)
+    f_titulo = carregar_fonte(24)
+    f_label  = carregar_fonte(20)
+    f_valor  = carregar_fonte(36)
+    f_pequena= carregar_fonte(18)
 
-    # ── Avatar centralizado ───────────────────────────────────────────────────
-    cx, cy = W // 2, 155
-    desenhar_avatar_circular(img, avatar_bytes, cx, cy, raio=85)
-    draw = ImageDraw.Draw(img)  # redraw após paste
+    # 2. Avatar
+    cx, cy = W // 2, 180
+    desenhar_avatar_premium(img, avatar_bytes, cx, cy, raio=95)
+    draw = ImageDraw.Draw(img)
 
-    # ── Nome do usuário ───────────────────────────────────────────────────────
+    # 3. Nome e Título
     nome = limpar_texto(usuario_nome)[:20]
-    draw.text((W // 2, cy + 100), nome, fill=BRANCO, font=fonte_nome, anchor="mm")
+    desenhar_texto_sombra(draw, (W // 2, cy + 125), nome, f_nome, BRANCO, anchor="mm")
 
-    # ── Caixa do Título ───────────────────────────────────────────────────────
-    titulo_limpo = limpar_texto(titulo)
-    titulo_box   = img.copy()
-    overlay_titulo = desenhar_caixa(
-        ImageDraw.Draw(titulo_box),
-        W//2 - 160, cy + 118, W//2 + 160, cy + 150,
-        cor_fundo=(*DOURADO, 25),
-        cor_borda=(*DOURADO, 180),
-        raio=10
-    )
-    img = Image.alpha_composite(img, overlay_titulo)
+    # Pill Box do Título
+    titulo_limpo = limpar_texto(titulo) or "SEM TÍTULO"
+    t_bbox = draw.textbbox((0,0), titulo_limpo, font=f_titulo)
+    t_w = t_bbox[2] - t_bbox[0]
+    box_w = max(180, t_w + 60)
+    
+    # Glass pill
+    criar_painel_glassmorphism(img, W//2 - box_w//2, cy + 155, W//2 + box_w//2, cy + 195, raio=20, tint=(*DOURADO, 20))
     draw = ImageDraw.Draw(img)
-    draw.text((W // 2, cy + 134), titulo_limpo, fill=DOURADO, font=fonte_pequena, anchor="mm")
+    desenhar_texto_sombra(draw, (W // 2, cy + 175), titulo_limpo, f_titulo, DOURADO, anchor="mm")
 
-    # ── Separador ─────────────────────────────────────────────────────────────
-    sep_y = cy + 165
-    for xi in range(60, W - 60):
-        t = abs(xi - W//2) / (W//2 - 60)
-        alpha = int(180 * (1 - t))
-        draw.point((xi, sep_y), fill=(*AZUL_DISCORD, alpha))
+    # 4. Painel de Status (Grid 2x2)
+    # Em vez de linhas horizontais, montamos 4 cards estilosos
+    start_y = cy + 240
+    gap_x = 20
+    gap_y = 20
+    card_w = (W - 80 - gap_x) // 2
+    card_h = 110
 
-    # ── Caixa de stats ────────────────────────────────────────────────────────
-    box_y1 = sep_y + 18
-    overlay_stats = desenhar_caixa(
-        ImageDraw.Draw(img.copy()),
-        30, box_y1, W - 30, box_y1 + 245,
-        cor_fundo=(255, 255, 255, 12),
-        cor_borda=(*AZUL_CLARO, 60),
-        raio=16
-    )
-    img = Image.alpha_composite(img, overlay_stats)
-    draw = ImageDraw.Draw(img)
+    coords_cards = [
+        (40, start_y, "RANKING", str(posicao) + "º" if str(posicao).isdigit() else posicao, DOURADO),
+        (40 + card_w + gap_x, start_y, "COINS", f"{coins:,}".replace(",", "."), BRANCO),
+        (40, start_y + card_h + gap_y, "PARTIDAS", str(partidas), BRANCO),
+        (40 + card_w + gap_x, start_y + card_h + gap_y, "NÍVEL", f"{pontos // 100}", AZUL_CLARO)
+    ]
 
-    # Medalha de posição
-    if posicao == 1:   pos_txt = "1 Lugar"
-    elif posicao == 2: pos_txt = "2 Lugar"
-    elif posicao == 3: pos_txt = "3 Lugar"
-    elif posicao == "-": pos_txt = "Sem ranking"
-    else:              pos_txt = f"#{posicao}"
-
-    linha_y = box_y1 + 22
-    gap     = 52
-
-    desenhar_linha_info(draw, linha_y,
-        ">>", "Ranking",
-        pos_txt,
-        fonte_label, fonte_valor)
-
-    # Linha divisória suave
-    draw.line([(50, linha_y + 38), (W - 50, linha_y + 38)], fill=(*AZUL_CLARO, 40), width=1)
-
-    desenhar_linha_info(draw, linha_y + gap,
-        ">>", "Pontos",
-        f"{pontos} pts",
-        fonte_label, fonte_valor)
-
-    draw.line([(50, linha_y + gap + 38), (W - 50, linha_y + gap + 38)], fill=(*AZUL_CLARO, 40), width=1)
-
-    desenhar_linha_info(draw, linha_y + gap*2,
-        ">>", "Roger Coins",
-        f"{coins} RC",
-        fonte_label, fonte_valor)
-
-    draw.line([(50, linha_y + gap*2 + 38), (W - 50, linha_y + gap*2 + 38)], fill=(*AZUL_CLARO, 40), width=1)
-
-    desenhar_linha_info(draw, linha_y + gap*3,
-        ">>", "Partidas",
-        str(partidas),
-        fonte_label, fonte_valor)
-
-    # ── Seção de Boost ────────────────────────────────────────────────────────
-    boost_y1 = box_y1 + 265
-    agora    = int(time.time())
-
-    if boost_expira > agora:
-        restante    = boost_expira - agora
-        horas       = restante // 3600
-        mins        = (restante % 3600) // 60
-        boost_limpo = limpar_texto(boost_valor or "2x_ambos")
-
-        overlay_boost = desenhar_caixa(
-            ImageDraw.Draw(img.copy()),
-            30, boost_y1, W - 30, boost_y1 + 75,
-            cor_fundo=(255, 200, 0, 20),
-            cor_borda=(255, 200, 0, 150),
-            raio=14
-        )
-        img  = Image.alpha_composite(img, overlay_boost)
+    for x, y, label, valor, cor_v in coords_cards:
+        criar_painel_glassmorphism(img, x, y, x + card_w, y + card_h, raio=16)
         draw = ImageDraw.Draw(img)
+        desenhar_texto_sombra(draw, (x + 20, y + 25), label, f_label, CINZA_TEXTO, anchor="ls")
+        desenhar_texto_sombra(draw, (x + 20, y + 75), valor, f_valor, cor_v, anchor="ls")
 
-        draw.text((W//2, boost_y1 + 18), "BOOST ATIVO", fill=DOURADO, font=fonte_label, anchor="mm")
-        draw.text((W//2, boost_y1 + 48), f"{boost_limpo}  —  {horas}h {mins}min restantes",
-                  fill=CINZA_CLARO, font=fonte_pequena, anchor="mm")
+    # 5. Barra de Progresso de Pontos (Full Width)
+    bar_y = start_y + (card_h * 2) + (gap_y * 2) + 10
+    criar_painel_glassmorphism(img, 40, bar_y, W - 40, bar_y + 110, raio=16)
+    draw = ImageDraw.Draw(img)
+    
+    nivel_atual = pontos // 100
+    prox_nivel_pts = (nivel_atual + 1) * 100
+    progresso_pct = (pontos % 100) / 100.0
 
-        rodape_y = boost_y1 + 90
-    else:
-        rodape_y = boost_y1 + 15
+    desenhar_texto_sombra(draw, (60, bar_y + 35), "PROGRESSO DOS PONTOS", f_label, CINZA_TEXTO, anchor="ls")
+    desenhar_texto_sombra(draw, (W - 60, bar_y + 35), f"{pontos} / {prox_nivel_pts} PTS", f_label, BRANCO, anchor="rs")
+    
+    desenhar_barra_progresso(draw, 60, bar_y + 55, W - 120, 20, progresso_pct, AZUL_DISCORD)
 
-    # ── Rodapé ────────────────────────────────────────────────────────────────
-    draw.text((W // 2, rodape_y + 20), "Rogerinho V2.0.0",
-              fill=(*CINZA_ESCURO, 180), font=fonte_pequena, anchor="mm")
+    # 6. Painel de Boost (Opcional, só renderiza se ativo)
+    agora = int(time.time())
+    if boost_expira > agora:
+        b_y = bar_y + 130
+        criar_painel_glassmorphism(img, 40, b_y, W - 40, b_y + 80, raio=16, tint=(*DOURADO, 15))
+        draw = ImageDraw.Draw(img)
+        
+        restante = boost_expira - agora
+        horas = restante // 3600
+        mins = (restante % 3600) // 60
+        boost_limpo = limpar_texto(boost_valor or "Boost Ativo")
+        
+        desenhar_texto_sombra(draw, (W//2, b_y + 30), f"⚡ {boost_limpo.upper()}", f_label, DOURADO, anchor="mm")
+        desenhar_texto_sombra(draw, (W//2, b_y + 55), f"Expira em {horas}h {mins}m", f_pequena, CINZA_CLARO, anchor="mm")
 
-    # Borda final
-    borda_overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    desenhar_borda_card(ImageDraw.Draw(borda_overlay))
-    img = Image.alpha_composite(img, borda_overlay)
+    # 7. Rodapé e Borda Externa
+    draw.text((W // 2, H - 25), "ROGERINHO V2.0.0", fill=(*CINZA_TEXTO, 120), font=f_pequena, anchor="mm")
+    
+    # Borda sutil em volta da imagem inteira
+    ImageDraw.Draw(img).rounded_rectangle([1, 1, W-2, H-2], radius=16, outline=(255,255,255,20), width=2)
 
     buffer = io.BytesIO()
     img.save(buffer, format="PNG")
