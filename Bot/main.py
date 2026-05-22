@@ -34,7 +34,7 @@ import comandos.skin_loja     as cmd_skin
 from economia.loja_canvas import carregar_skins_essenciais
 from minigames.impostor.jogo import iniciar_jogo, LobbyView, criar_embed_lobby
 from minigames.termo.termo import registrar as registrar_termo
-from economia.moedas import adicionar_coins, COINS_MINIGAME, get_ou_criar_carteira
+from economia.moedas import adicionar_coins, COINS_MINIGAME, get_ou_criar_carteira, get_ou_criar_perfil_servidor
 from economia.premium import ativar_premium
 
 stripe.api_key = os.getenv("STRIPE_API_KEY")

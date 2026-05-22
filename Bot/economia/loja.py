@@ -7,7 +7,7 @@ from discord import app_commands
 from discord.ui import View, Button
 import database
 from i18n import t
-from economia.moedas import get_ou_criar_carteira
+from economia.moedas import get_ou_criar_carteira, get_ou_criar_perfil_servidor
 from economia.loja_canvas import gerar_loja_canvas, carregar_skins_essenciais
 from comandos.skin_loja import get_skin_ativa
 
@@ -16,9 +16,6 @@ ID_CANAL_CACHE   = 1504867728635461713
 
 NOME_MAX_CHARS   = 25
 SLOTS_POR_PAGINA = 6
-
-# FIX: Removidas as definições duplicadas de SKINS_CACHE e carregar_skins_essenciais
-# que existiam aqui antes e conflitavam com loja_canvas.py (dois dicts separados em memória)
 
 async def invalidar_cache_loja(guild_id: str):
     """Remove os links de cache quando a loja é alterada pelo ADM."""
@@ -57,7 +54,6 @@ class ModalAnuncio(discord.ui.Modal, title="📢 Enviar Anúncio"):
         super().__init__()
         self.canal_id = canal_id
         self.bot      = bot
-        # FIX: guardamos os dados para debitar APENAS após o anúncio ser enviado
         self.user_id  = user_id
         self.guild_id = guild_id
         self.item     = item
@@ -85,12 +81,12 @@ class ModalAnuncio(discord.ui.Modal, title="📢 Enviar Anúncio"):
             )
             await canal.send(embed=embed)
 
-            # FIX: débito só acontece DEPOIS que o anúncio foi enviado com sucesso
-            carteira = await get_ou_criar_carteira(self.user_id, self.guild_id)
+            # Débito na carteira GLOBAL
+            carteira = await get_ou_criar_carteira(self.user_id)
             coins    = carteira.get("coins", 0)
             await database.db_update(
-                "carteira",
-                {"user_id": self.user_id, "guild_id": self.guild_id},
+                "carteira_global",
+                {"user_id": self.user_id},
                 {"coins": coins - self.item["preco"]}
             )
             await interaction.response.send_message(
@@ -116,7 +112,6 @@ def registrar(bot):
         duracao_h="Duração em horas (0 = permanente)",
         descricao="Descrição curta do item",
         multiplicador="Apenas para Boost: quantas vezes multiplica (ex: 2, 3, 5)",
-        boost_alvo="Apenas para Boost: o que será multiplicado",
         cor_boost="Apenas para Boost: cor do ícone na loja",
         cargo="Apenas para tipo Cargo: selecione o cargo aqui",
         canal="Apenas para Anúncio: canal onde a mensagem será enviada",
@@ -125,13 +120,8 @@ def registrar(bot):
         tipo=[
             app_commands.Choice(name="🎭 Cargo",            value="cargo"),
             app_commands.Choice(name="🎖️ Título no perfil", value="titulo"),
-            app_commands.Choice(name="⚡ Boost",            value="boost"),
+            app_commands.Choice(name="⚡ Boost de Pontos",  value="boost"),
             app_commands.Choice(name="📢 Anúncio",          value="anuncio"),
-        ],
-        boost_alvo=[
-            app_commands.Choice(name="Coins e Pontos", value="ambos"),
-            app_commands.Choice(name="Somente Coins",  value="coins"),
-            app_commands.Choice(name="Somente Pontos", value="pontos"),
         ],
         cor_boost=[
             app_commands.Choice(name="Roxo",     value="roxo"),
@@ -152,7 +142,6 @@ def registrar(bot):
         duracao_h: int = 0,
         descricao: str = "",
         multiplicador: int = 2,
-        boost_alvo: app_commands.Choice[str] = None,
         cor_boost: app_commands.Choice[str] = None,
         cargo: discord.Role = None,
         canal: discord.TextChannel = None
@@ -182,11 +171,11 @@ def registrar(bot):
             valor = str(cargo.id)
 
         elif tipo.value == "boost":
-            alvo  = boost_alvo.value if boost_alvo else "ambos"
+            # Boost de pontos — sempre alvo "pontos"
             cor   = cor_boost.value if cor_boost else "roxo"
-            valor = f"{multiplicador}x_{alvo};{cor}"
+            valor = f"{multiplicador}x_pontos;{cor}"
             if not descricao:
-                descricao = f"Boost {multiplicador}x {alvo}"
+                descricao = f"Boost {multiplicador}x de Pontos"
 
         elif tipo.value == "anuncio":
             if not canal:
@@ -237,21 +226,17 @@ def registrar(bot):
         itens = await database.db_select("loja", {"guild_id": guild_id})
 
         if not itens:
-            await interaction.response.send_message(
-                "❌ A loja está vazia.",
-                ephemeral=True
-            )
+            await interaction.response.send_message("❌ A loja está vazia.", ephemeral=True)
             return
 
         TIPO_INFO = {
             "cargo":   {"emoji": "🎭", "nome": "Cargos"},
             "titulo":  {"emoji": "🎖️", "nome": "Títulos"},
-            "boost":   {"emoji": "⚡", "nome": "Boosts"},
+            "boost":   {"emoji": "⚡", "nome": "Boost de Pontos"},
             "anuncio": {"emoji": "📢", "nome": "Anúncios"},
         }
 
         grupos = {}
-
         for item in itens:
             grupos.setdefault(item["tipo"], []).append(item)
 
@@ -269,41 +254,26 @@ def registrar(bot):
 
         for tipo, lista in grupos.items():
             info = TIPO_INFO.get(tipo, {"emoji": "📦", "nome": tipo.capitalize()})
-
             texto = ""
-
             for item in lista:
-                preco = f"{item['preco']:,}".replace(",", ".")
+                preco   = f"{item['preco']:,}".replace(",", ".")
                 duracao = f"{item['duracao_h']}h" if item.get("duracao_h") else "Permanente"
-
                 texto += (
                    f"╭ {info['emoji']} **{item['nome']}**\n"
                    f"╰ 💰 `{preco} RC` • ⏳ `{duracao}`\n"
                 )
-
                 desc = item.get("descricao")
-
                 if desc:
                     texto += f"┊ {desc}\n"
-
                 texto += "\n"
 
-            embed.add_field(
-                name=f"╭・{info['nome']}",
-                value=texto,
-                inline=False
-            )
+            embed.add_field(name=f"╭・{info['nome']}", value=texto, inline=False)
 
         embed.set_footer(
             text=f"{interaction.guild.name} • Sistema de Loja",
             icon_url=interaction.guild.icon.url if interaction.guild.icon else None
         )
-
-        await interaction.response.send_message(
-            embed=embed,
-            ephemeral=True
-        )
-
+        await interaction.response.send_message(embed=embed, ephemeral=True)
 
     bot.tree.add_command(loja_group)
 
@@ -327,12 +297,9 @@ def registrar(bot):
         skin_pt, skin_en = await get_skin_ativa(guild_id)
 
         async def enviar_pagina(ctx_or_interaction, pagina: int):
-            """Gera (ou usa cache) e envia/edita a imagem da loja."""
-
             skin_ativa = skin_pt if idioma == "pt" else skin_en
             url_imagem = None
 
-            # Tenta usar o cache do banco
             cache = await database.db_select("cache_loja", {
                 "guild_id":   guild_id,
                 "pagina":     pagina,
@@ -341,27 +308,20 @@ def registrar(bot):
 
             if cache:
                 url_candidata = cache[0]["url_anexo"]
-
-                # Verifica se a URL ainda está válida
                 try:
                     async with aiohttp.ClientSession() as session:
                         async with session.head(
                             url_candidata,
                             timeout=aiohttp.ClientTimeout(total=3)
                         ) as resp:
-
                             if resp.status == 200:
                                 url_imagem = url_candidata
                             else:
-                                print(f"[CACHE] URL expirada para {guild_id} p{pagina}, regenerando...")
                                 await invalidar_cache_loja(guild_id)
-
                 except Exception:
                     await invalidar_cache_loja(guild_id)
 
-            # Se não tiver cache válido
             if not url_imagem:
-
                 embed_loading = discord.Embed(
                     title="🏪 Carregando Loja...",
                     description=(
@@ -372,96 +332,50 @@ def registrar(bot):
                     ),
                     color=0xF1C40F
                 )
-
                 embed_loading.set_image(
                     url="https://media4.giphy.com/media/v1.Y2lkPTc5MGI3NjExcjR4bzJhNHo2ZWR3dDZteWNndThramR4MXF1NWVycnB0dXNiY2JlNCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/LHZyixOnHwDDy/giphy.gif"
                 )
-
                 msg_loading = await ctx.send(embed=embed_loading)
 
-                # Gera canvas
-                buffer = await gerar_loja_canvas(
-                    itens,
-                    pagina,
-                    total_paginas,
-                    idioma,
-                    skin_pt,
-                    skin_en
-                )
+                buffer = await gerar_loja_canvas(itens, pagina, total_paginas, idioma, skin_pt, skin_en)
 
-                # Busca canal de cache
                 canal_cache = bot.get_channel(ID_CANAL_CACHE)
-
                 if not canal_cache:
                     canal_cache = await bot.fetch_channel(ID_CANAL_CACHE)
 
-                # Envia imagem para o canal de cache
-                file = discord.File(
-                    fp=buffer,
-                    filename=f"loja_{guild_id}_{pagina}.png"
-                )
-
-                msg_c = await canal_cache.send(
-                    content=f"Cache: {guild_id}",
-                    file=file
-                )
-
+                file  = discord.File(fp=buffer, filename=f"loja_{guild_id}_{pagina}.png")
+                msg_c = await canal_cache.send(content=f"Cache: {guild_id}", file=file)
                 url_imagem = msg_c.attachments[0].url
 
-                # Salva no banco
                 await database.db_insert("cache_loja", {
                     "guild_id":   guild_id,
                     "pagina":     pagina,
                     "skin_ativa": skin_ativa,
                     "url_anexo":  url_imagem
                 })
-
-                # Remove loading
                 await msg_loading.delete()
 
-            itens_pg = itens[
-                pagina * SLOTS_POR_PAGINA:
-                (pagina + 1) * SLOTS_POR_PAGINA
-            ]
+            itens_pg = itens[pagina * SLOTS_POR_PAGINA:(pagina + 1) * SLOTS_POR_PAGINA]
 
             view = LojaView(
-                itens_pg,
-                itens,
-                guild_id,
-                pagina,
-                total_paginas,
-                pagina_atual,
-                bot,
-                enviar_pagina
+                itens_pg, itens, guild_id, pagina,
+                total_paginas, pagina_atual, bot, enviar_pagina
             )
 
             if isinstance(ctx_or_interaction, discord.Interaction):
-
-                await ctx_or_interaction.edit_original_response(
-                    content=url_imagem,
-                    view=view
-                )
-
+                await ctx_or_interaction.edit_original_response(content=url_imagem, view=view)
             else:
-
-                await ctx_or_interaction.send(
-                    content=url_imagem,
-                    view=view
-                )
+                await ctx_or_interaction.send(content=url_imagem, view=view)
 
         await enviar_pagina(ctx, 0)
 
-
     @loja.error
     async def loja_error(ctx, error):
-
         if isinstance(error, commands.CommandOnCooldown):
-
             await ctx.send(
                 f"⚠️ **Calma lá!** Tente novamente em {error.retry_after:.1f}s.",
                 delete_after=5
             )
-
 
 
 # ── Botão de Compra ───────────────────────────────────────────────────────────
@@ -485,7 +399,8 @@ class BotaoComprar(Button):
         tipo     = item["tipo"]
         valor    = item.get("valor") or ""
 
-        carteira = await get_ou_criar_carteira(user_id, guild_id)
+        # Saldo vem da carteira GLOBAL
+        carteira = await get_ou_criar_carteira(user_id)
         coins    = carteira.get("coins", 0)
 
         if coins < item["preco"]:
@@ -495,9 +410,10 @@ class BotaoComprar(Button):
             )
             return
 
-        # FIX: verificação de compra duplicada para cargo e título
+        # Verificação de compra duplicada
         if tipo == "titulo":
-            if carteira.get("titulo") == item["nome"]:
+            perfil_sv = await get_ou_criar_perfil_servidor(user_id, guild_id)
+            if perfil_sv.get("titulo") == item["nome"]:
                 return await interaction.response.send_message(
                     "❌ Você já possui este título equipado!", ephemeral=True
                 )
@@ -512,32 +428,34 @@ class BotaoComprar(Button):
             except Exception:
                 pass
 
-        # Para anúncio: abre o modal ANTES de debitar (débito ocorre no on_submit)
+        # Para anúncio: abre modal ANTES de debitar
         if tipo == "anuncio" and valor:
             modal = ModalAnuncio(valor, self.bot, user_id, guild_id, item)
             return await interaction.response.send_modal(modal)
 
-        # FIX: débito centralizado aqui, após todas as validações
+        # Débito na carteira GLOBAL
         await database.db_update(
-            "carteira",
-            {"user_id": user_id, "guild_id": guild_id},
+            "carteira_global",
+            {"user_id": user_id},
             {"coins": coins - item["preco"]}
         )
 
         if tipo == "titulo":
+            # Título salvo no perfil_servidor
             await database.db_update(
-                "carteira",
+                "perfil_servidor",
                 {"user_id": user_id, "guild_id": guild_id},
                 {"titulo": item["nome"]}
             )
 
         elif tipo == "boost":
+            # Boost de pontos salvo no perfil_servidor
             duracao_h   = item.get("duracao_h") or 24
             expira      = int(time.time()) + duracao_h * 3600
-            valor_bruto = valor or "2x_ambos;roxo"
+            valor_bruto = valor or "2x_pontos;roxo"
             valor_boost = valor_bruto.split(";")[0]
             await database.db_update(
-                "carteira",
+                "perfil_servidor",
                 {"user_id": user_id, "guild_id": guild_id},
                 {"boost_expira": expira, "boost_valor": valor_boost}
             )
@@ -558,33 +476,20 @@ class BotaoComprar(Button):
                             "expira_em": expira
                         })
                 else:
-                    # FIX: cargo não encontrado — estorna e avisa
-                    await database.db_update(
-                        "carteira",
-                        {"user_id": user_id, "guild_id": guild_id},
-                        {"coins": coins}
-                    )
+                    # Estorna
+                    await database.db_update("carteira_global", {"user_id": user_id}, {"coins": coins})
                     return await interaction.response.send_message(
                         "❌ Cargo não encontrado no servidor. Sua compra foi estornada.", ephemeral=True
                     )
             except discord.Forbidden:
-                # FIX: sem permissão — estorna e avisa
-                await database.db_update(
-                    "carteira",
-                    {"user_id": user_id, "guild_id": guild_id},
-                    {"coins": coins}
-                )
+                await database.db_update("carteira_global", {"user_id": user_id}, {"coins": coins})
                 return await interaction.response.send_message(
                     "❌ Não tenho permissão para dar este cargo. Avise um admin. Sua compra foi estornada.",
                     ephemeral=True
                 )
             except Exception as e:
                 print(f"❌ Erro ao dar cargo: {e}")
-                await database.db_update(
-                    "carteira",
-                    {"user_id": user_id, "guild_id": guild_id},
-                    {"coins": coins}
-                )
+                await database.db_update("carteira_global", {"user_id": user_id}, {"coins": coins})
                 return await interaction.response.send_message(
                     "❌ Erro ao atribuir cargo. Sua compra foi estornada.", ephemeral=True
                 )
@@ -613,12 +518,9 @@ class BotaoNavegar(Button):
 
     async def callback(self, interaction: discord.Interaction):
         nova_pagina = self.pagina_atual[0] + self.direcao
-
-        # Trava: ignora cliques fora dos limites (clique rápido antes do disabled atualizar)
         if nova_pagina < 0 or nova_pagina >= self.total_paginas:
             await interaction.response.defer()
             return
-
         await interaction.response.defer()
         self.pagina_atual[0] = nova_pagina
         await self.enviar_pagina(interaction, self.pagina_atual[0])
@@ -631,13 +533,11 @@ class LojaView(View):
                  total_paginas, pagina_atual, bot, enviar_pagina):
         super().__init__(timeout=120)
 
-        # Até 5 botões de compra na row 0, o 6º na row 1
         for item in itens_pagina[:5]:
             self.add_item(BotaoComprar(item, guild_id, bot, row=0))
         if len(itens_pagina) > 5:
             self.add_item(BotaoComprar(itens_pagina[5], guild_id, bot, row=1))
 
-        # Navegação na row 1 (junto com o 6º item se existir) ou row 2
         nav_row = 1 if len(itens_pagina) <= 5 else 2
         if total_paginas > 1:
             self.add_item(BotaoNavegar(

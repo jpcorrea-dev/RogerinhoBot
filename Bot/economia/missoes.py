@@ -20,7 +20,6 @@ def registrar(bot):
         guild_id = str(ctx.guild.id)
         hoje     = str(date.today())
 
-        # Busca o idioma do servidor corretamente
         config = await database.get_config(guild_id)
         idioma = config.get("idioma", "pt") if config else "pt"
 
@@ -43,7 +42,6 @@ def registrar(bot):
         for missao in MISSOES:
             campo     = missao["campo"]
             meta      = missao["meta"]
-            # Usa o nome no idioma certo
             nome      = missao["nome_pt"] if idioma == "pt" else missao["nome_en"]
             progresso = row.get(campo, 0)
 
@@ -66,7 +64,8 @@ def registrar(bot):
             )
 
         if coins_pendentes > 0 and not row.get("coins_recebidas"):
-            await adicionar_coins(user_id, guild_id, coins_pendentes)
+            # Recompensa vai para a carteira GLOBAL
+            await adicionar_coins(user_id, coins_pendentes)
             await database.db_update("missoes_progresso",
                 {"user_id": user_id, "guild_id": guild_id},
                 {"coins_recebidas": True}

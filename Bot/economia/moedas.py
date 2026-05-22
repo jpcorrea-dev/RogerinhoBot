@@ -10,57 +10,76 @@ COINS_MINIGAME     = 15
 COINS_VOZ_POR_MIN  = 0.2
 VOZ_CHECK_INTERVAL = 5  # minutos
 
-# ── Helpers ───────────────────────────────────────────────────────────────────
-async def get_ou_criar_carteira(user_id: str, guild_id: str, nome: str = ""):
-    row = await database.get_carteira(user_id, guild_id)
+# ── Carteira Global ────────────────────────────────────────────────────────────
+
+async def get_ou_criar_carteira(user_id: str, nome: str = ""):
+    """Retorna (ou cria) a carteira global do usuário."""
+    row = await database.get_carteira_global(user_id)
     if not row:
-        await database.db_insert("carteira", {
-            "user_id": user_id, "guild_id": guild_id,
-            "coins": 0, "trabalhar_ultimo": 0,
-            "partidas_jogadas": 0, "titulo": None, "boost_expira": 0
+        await database.db_insert("carteira_global", {
+            "user_id":          user_id,
+            "coins":            0,
+            "trabalhar_ultimo": 0,
+            "partidas_jogadas": 0,
         }, upsert=True)
-        row = await database.get_carteira(user_id, guild_id)
+        row = await database.get_carteira_global(user_id)
     return row
 
-async def adicionar_coins(user_id: str, guild_id: str, quantidade: int, nome: str = ""):
-    """Incremento atômico: faz SELECT + UPDATE em uma só operação via RPC.
-    Fallback seguro para UPDATE com valor somado se a RPC não existir."""
-    await get_ou_criar_carteira(user_id, guild_id, nome)
+async def adicionar_coins(user_id: str, quantidade: int, nome: str = ""):
+    """Incremento atômico na carteira global. Usa RPC se disponível."""
+    await get_ou_criar_carteira(user_id, nome)
 
-    # Tenta RPC atômica primeiro (evita race condition)
     session = await database.get_session()
     try:
         async with session.post(
-            f"{database.SUPABASE_URL}/rest/v1/rpc/incrementar_coins",
-            json={"p_user_id": user_id, "p_guild_id": guild_id, "p_quantidade": quantidade}
+            f"{database.SUPABASE_URL}/rest/v1/rpc/incrementar_coins_global",
+            json={"p_user_id": user_id, "p_quantidade": quantidade}
         ) as resp:
             if resp.status == 200:
                 return
     except Exception:
         pass
 
-    # Fallback: busca e soma (mantém compatibilidade se RPC não existir)
-    rows = await database.db_select("carteira", {"user_id": user_id, "guild_id": guild_id})
+    # Fallback se a RPC não existir
+    rows = await database.db_select("carteira_global", {"user_id": user_id})
     if rows:
         atual = int(rows[0].get("coins", 0))
-        await database.db_update("carteira",
-            {"user_id": user_id, "guild_id": guild_id},
+        await database.db_update("carteira_global",
+            {"user_id": user_id},
             {"coins": atual + quantidade}
         )
 
-async def tem_boost(user_id: str, guild_id: str):
-    """Retorna (multiplicador, alvo) se boost ativo, ou (1, None)."""
-    row = await database.get_carteira(user_id, guild_id)
+# ── Perfil por Servidor (boost de pontos) ─────────────────────────────────────
+
+async def get_ou_criar_perfil_servidor(user_id: str, guild_id: str):
+    """Retorna (ou cria) o perfil do usuário neste servidor."""
+    row = await database.get_perfil_servidor(user_id, guild_id)
+    if not row:
+        await database.db_insert("perfil_servidor", {
+            "user_id":      user_id,
+            "guild_id":     guild_id,
+            "titulo":       None,
+            "boost_expira": 0,
+            "boost_valor":  None,
+        }, upsert=True)
+        row = await database.get_perfil_servidor(user_id, guild_id)
+    return row
+
+async def tem_boost_pontos(user_id: str, guild_id: str):
+    """Retorna (multiplicador, alvo) se boost de pontos ativo neste servidor, ou (1, None)."""
+    row = await database.get_perfil_servidor(user_id, guild_id)
     if not row:
         return 1, None
     if int(row.get("boost_expira", 0)) <= int(time.time()):
         return 1, None
-    valor = row.get("boost_valor") or "2x_ambos"
+    valor = row.get("boost_valor") or "2x_pontos"
     try:
         mult_str, alvo = valor.split("x_")
         return int(mult_str), alvo
     except Exception:
-        return 2, "ambos"
+        return 2, "pontos"
+
+# ── Missões ────────────────────────────────────────────────────────────────────
 
 async def atualizar_missao(user_id: str, guild_id: str, campo: str, valor):
     from datetime import date
@@ -112,6 +131,8 @@ async def atualizar_missao_voz(user_id: str, guild_id: str, minutos: int):
         {"minutos_voz": atual + minutos}
     )
 
+# ── Comandos ───────────────────────────────────────────────────────────────────
+
 def registrar(bot):
 
     @bot.command(name="trabalhar")
@@ -120,7 +141,7 @@ def registrar(bot):
         guild_id = str(ctx.guild.id)
         nome     = ctx.author.display_name
 
-        row   = await get_ou_criar_carteira(user_id, guild_id, nome)
+        row   = await get_ou_criar_carteira(user_id, nome)
         agora = int(time.time())
         diferenca = agora - int(row.get("trabalhar_ultimo", 0))
 
@@ -133,12 +154,9 @@ def registrar(bot):
             return
 
         coins = random.randint(10, 40)
-        mult, alvo = await tem_boost(user_id, guild_id)
-        if mult > 1 and alvo in ("ambos", "coins"):
-            coins *= mult
 
-        await database.db_update("carteira",
-            {"user_id": user_id, "guild_id": guild_id},
+        await database.db_update("carteira_global",
+            {"user_id": user_id},
             {"coins": row.get("coins", 0) + coins, "trabalhar_ultimo": agora}
         )
         await atualizar_missao(user_id, guild_id, "usou_trabalhar", True)
@@ -156,7 +174,7 @@ def registrar(bot):
                     user_id = str(membro.id)
                     coins   = int(COINS_VOZ_POR_MIN * VOZ_CHECK_INTERVAL)
                     if coins > 0:
-                        await adicionar_coins(user_id, guild_id, coins, membro.display_name)
+                        await adicionar_coins(user_id, coins, membro.display_name)
                         await atualizar_missao_voz(user_id, guild_id, VOZ_CHECK_INTERVAL)
 
     bot.check_voz = check_voz

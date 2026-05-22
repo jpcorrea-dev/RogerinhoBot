@@ -74,7 +74,7 @@ async def db_delete(tabela, filtros: dict):
             print(f"❌ Supabase DELETE erro {resp.status} em '{tabela}': {await resp.text()}")
         return resp.status
 
-# ── Helpers ───────────────────────────────────────────────────────────────────
+# ── Helpers gerais ─────────────────────────────────────────────────────────────
 async def get_config(guild_id: str):
     rows = await db_select("config_canais", {"guild_id": guild_id})
     return rows[0] if rows else None
@@ -83,12 +83,20 @@ async def get_ranking_row(user_id: str, guild_id: str):
     rows = await db_select("ranking", {"user_id": user_id, "id_servidor": guild_id})
     return rows[0] if rows else None
 
-async def get_carteira(user_id: str, guild_id: str):
-    rows = await db_select("carteira", {"user_id": user_id, "guild_id": guild_id})
-    return rows[0] if rows else None
-
 async def get_missoes(user_id: str, guild_id: str):
     rows = await db_select("missoes_progresso", {"user_id": user_id, "guild_id": guild_id})
+    return rows[0] if rows else None
+
+# ── Helpers carteira_global (moeda global por usuário) ────────────────────────
+async def get_carteira_global(user_id: str):
+    """Retorna a carteira global do usuário ou None se não existir."""
+    rows = await db_select("carteira_global", {"user_id": user_id})
+    return rows[0] if rows else None
+
+# ── Helpers perfil_servidor (dados por servidor: título, boost) ───────────────
+async def get_perfil_servidor(user_id: str, guild_id: str):
+    """Retorna o perfil do usuário neste servidor ou None se não existir."""
+    rows = await db_select("perfil_servidor", {"user_id": user_id, "guild_id": guild_id})
     return rows[0] if rows else None
 
 async def init_db():
