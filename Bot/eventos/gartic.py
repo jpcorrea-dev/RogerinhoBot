@@ -3,11 +3,11 @@ from config import IDS_GARTIC
 import database
 from i18n import t
 from economia.hall import atualizar_hall_da_fama
-from economia.moedas import adicionar_coins, COINS_MINIGAME, tem_boost
+from economia.moedas import adicionar_coins, COINS_MINIGAME, tem_boost_pontos
 from economia.missoes import verificar_missao_pontos
 
 async def calcular_pontos_com_boost(uid, guild_id, pontos_base):
-    mult, alvo = await tem_boost(uid, guild_id)
+    mult, alvo = await tem_boost_pontos(uid, guild_id)
     if mult > 1 and alvo in ("ambos", "pontos"):
         return pontos_base * mult
     return pontos_base
@@ -86,7 +86,7 @@ def registrar(bot):
                                 "user_id": uid, "id_servidor": guild_id,
                                 "nome": nome_f, "pontos": atual + pts_final
                             }, upsert=True)
-                            await adicionar_coins(uid, guild_id, COINS_MINIGAME, nome_f)
+                            await adicionar_coins(uid, COINS_MINIGAME, nome_f)
                             await verificar_missao_pontos(uid, guild_id, pts_final)
 
                         await database.db_insert("partidas_processadas",

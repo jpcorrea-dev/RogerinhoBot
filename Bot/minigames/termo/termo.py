@@ -191,16 +191,14 @@ def registrar(bot):
                 }, upsert=True)
                 await atualizar_hall_da_fama(bot, ctx.guild)
 
-                # Dá coins
-                await adicionar_coins(user_id, guild_id, coins_final, ctx.author.display_name)
+                await adicionar_coins(user_id, coins_final, ctx.author.display_name)
 
-                # Atualiza partidas jogadas
-                carteira = await get_ou_criar_carteira(user_id, guild_id, ctx.author.display_name)
-                rows_c   = await database.db_select("carteira", {"user_id": user_id, "guild_id": guild_id})
+                carteira = await get_ou_criar_carteira(user_id, ctx.author.display_name)
+                rows_c   = await database.db_select("carteira_global", {"user_id": user_id})
                 if rows_c:
                     atual_p = int(rows_c[0].get("partidas_jogadas") or 0)
-                    await database.db_update("carteira",
-                        {"user_id": user_id, "guild_id": guild_id},
+                    await database.db_update("carteira_global",
+                        {"user_id": user_id},
                         {"partidas_jogadas": atual_p + 1})
 
                 # Mensagem de vitória

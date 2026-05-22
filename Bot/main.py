@@ -258,20 +258,20 @@ async def iniciar(interaction: discord.Interaction, modo: app_commands.Choice[st
     await interaction.followup.send((await t(guild_id,"jogo_iniciando")).format(n=len(jogadores)))
     try:
         await iniciar_jogo(interaction.channel, jogadores, guild_id)
-        # Coins, missão e partidas para todos que jogaram
         for jogador in jogadores:
             uid = str(jogador.id)
             # Garante carteira existe
-            await get_ou_criar_carteira(uid, guild_id, jogador.display_name)
-            # Busca valor atual e incrementa
-            rows_c = await database.db_select("carteira", {"user_id": uid, "guild_id": guild_id})
+            await get_ou_criar_carteira(uid, jogador.display_name)
+            
+            rows_c = await database.db_select("carteira_global", {"user_id": uid})
             if rows_c:
                 atual_p = int(rows_c[0].get("partidas_jogadas") or 0)
-                await database.db_update("carteira",
-                    {"user_id": uid, "guild_id": guild_id},
+                await database.db_update("carteira_global",
+                    {"user_id": uid},
                     {"partidas_jogadas": atual_p + 1})
                 print(f"Partida registrada para {jogador.display_name}: {atual_p + 1}")
-            await adicionar_coins(uid, guild_id, 15, jogador.display_name)
+                
+            await adicionar_coins(uid, 15, jogador.display_name)
             await verificar_missao_partida(uid, guild_id)
     finally:
         partidas.pop(key, None)
