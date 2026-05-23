@@ -53,7 +53,7 @@ def registrar_tasks(bot):
                     embed.add_field(name=await t(guild_id,"epic_ate"), value=f"⏳ {data_fim}", inline=True)
                 
                 if imagem: embed.set_image(url=imagem)
-                embed.set_footer(text="Rogerinho Econômico -- V2.0.0", icon_url=bot.user.display_avatar.url)
+                embed.set_footer(text="Rogerinho Econômico -- V2.1.0", icon_url=bot.user.display_avatar.url)
                 
                 view = View()
                 view.add_item(Button(label=await t(guild_id,"botao_epic"), url=link))

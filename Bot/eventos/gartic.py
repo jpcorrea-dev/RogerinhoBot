@@ -110,7 +110,7 @@ def registrar(bot):
                         "user_id": uid, "id_servidor": guild_id,
                         "nome": nome_f, "pontos": atual + pts_final
                     }, upsert=True)
-                    await adicionar_coins(uid, guild_id, COINS_MINIGAME, nome_f)
+
                     await verificar_missao_pontos(uid, guild_id, pts_final)
 
                 await atualizar_hall_da_fama(bot, message.guild)

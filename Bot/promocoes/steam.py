@@ -132,7 +132,7 @@ def registrar_tasks(bot):
         embed.set_thumbnail(url="https://logospng.org/download/steam/steam-512.png")
         
         if imagem: embed.set_image(url=imagem)
-        embed.set_footer(text="Rogerinho Econômico -- V2.0.0", icon_url=bot.user.display_avatar.url)
+        embed.set_footer(text="Rogerinho Econômico -- V2.1.0", icon_url=bot.user.display_avatar.url)
         
         await canal.send(content=conteudo, embed=embed, view=view)
         await asyncio.sleep(0.5)

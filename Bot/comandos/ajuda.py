@@ -19,8 +19,9 @@ class AjudaSelect(discord.ui.Select):
         self.guild_id = guild_id
         options = [
             discord.SelectOption(label="Início", emoji="🏠", value="home"),
-            discord.SelectOption(label="Configuração",emoji="⚙️", value="config"),
-            discord.SelectOption(label="Minigames",emoji="🎮", value="minigames"),
+            discord.SelectOption(label="Configuração", emoji="⚙️", value="config"),
+            discord.SelectOption(label="Minigames", emoji="🎮", value="minigames"),
+            discord.SelectOption(label="Truco", emoji="🃏", value="truco"),
             discord.SelectOption(label="Ranking", emoji="🏆", value="rank"),
             discord.SelectOption(label="Promoções", emoji="💰", value="promo"),
             discord.SelectOption(label="Economia", emoji="🪙", value="economia"),
@@ -29,33 +30,46 @@ class AjudaSelect(discord.ui.Select):
         super().__init__(placeholder="Escolha uma categoria...", options=options)
 
     async def callback(self, interaction: discord.Interaction):
-        # Cor Dourada/Premium para o bot inteiro
-        COR_PRO = 0xF59E0B 
+        COR_PRO = 0xF59E0B
         embed = discord.Embed(color=COR_PRO)
-        
+
         if self.values[0] == "home":
             embed.title = await t(self.guild_id, "ajuda_home_titulo")
             embed.description = await t(self.guild_id, "ajuda_home_desc")
-        
+
         elif self.values[0] == "rank":
             embed.title = await t(self.guild_id, "ajuda_rank_nome")
             embed.description = await t(self.guild_id, "ajuda_rank_valor")
-            
+
         elif self.values[0] == "promo":
             embed.title = await t(self.guild_id, "ajuda_promo_nome")
             embed.description = await t(self.guild_id, "ajuda_promo_valor")
-            
+
         elif self.values[0] == "economia":
             embed.title = await t(self.guild_id, "ajuda_economia_nome")
             embed.description = await t(self.guild_id, "ajuda_economia_valor")
 
         elif self.values[0] == "config":
             embed.title = await t(self.guild_id, "ajuda_config_nome")
-            embed.description = await t(self.guild_id, "ajuda_config_valor") 
+            embed.description = await t(self.guild_id, "ajuda_config_valor")
 
         elif self.values[0] == "minigames":
             embed.title = await t(self.guild_id, "ajuda_mini_nome")
-            embed.description = await t(self.guild_id, "ajuda_mini_valor") 
+            embed.description = await t(self.guild_id, "ajuda_mini_valor")
+
+        elif self.values[0] == "truco":
+            embed.title = "🃏 Truco"
+            embed.description = await t(self.guild_id, "ajuda_truco_valor")
+            embed.add_field(
+                name=await t(self.guild_id, "ajuda_truco_paulista_nome"),
+                value=await t(self.guild_id, "ajuda_truco_paulista_valor"),
+                inline=False
+            )
+            embed.add_field(
+                name=await t(self.guild_id, "ajuda_truco_mineiro_nome"),
+                value=await t(self.guild_id, "ajuda_truco_mineiro_valor"),
+                inline=False
+            )
 
         elif self.values[0] == "premium":
             embed.title = await t(self.guild_id, "ajuda_premium_nome")

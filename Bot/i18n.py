@@ -32,7 +32,31 @@ TEXTOS = {
         "ajuda_config_valor": "`/status` - Vê o estado atual do bot.\n`/idioma` - Altera a língua do bot.",
 
         "ajuda_mini_nome": "🎮 Diversão e Minigames",
-        "ajuda_mini_valor": "`/iniciar` - Inicia um jogo.\n`r!termo X ` - Jogo de palavras.",
+        "ajuda_mini_valor": (
+        "`/iniciar modo:Impostor` - Jogo do Impostor.\n"
+        "`/iniciar modo:Termo` - Jogo de palavras.\n"
+        "`/iniciar modo:Truco tipo_truco:Paulista formato:1x1` - Truco Paulista 1x1.\n"
+        "`/iniciar modo:Truco tipo_truco:Paulista formato:2x2` - Truco Paulista 2x2.\n"
+        "`/iniciar modo:Truco tipo_truco:Mineiro formato:1x1` - Truco Mineiro 1x1.\n"
+        "`/iniciar modo:Truco tipo_truco:Mineiro formato:2x2` - Truco Mineiro 2x2.\n"
+        "`r!termo X` - Jogo de palavras (X = nº de letras)."
+        ),
+
+        "ajuda_truco_valor": "Use `/iniciar modo:Truco` para iniciar uma partida. Escolha o tipo e o formato abaixo:",
+        "ajuda_truco_paulista_nome": "🂡 Truco Paulista",
+        "ajuda_truco_paulista_valor": (
+        "• A manilha muda a cada rodada (depende da vira).\n"
+        "• Valores: 1 → 3 → 6 → 9 → 12 pontos.\n"
+        "• **Mão de 11:** a dupla com 11pts decide se joga ou corre.\n"
+        "• **Mão de Ferro:** ambas as duplas com 11pts — joga sem ver as cartas!"
+        ),
+        "ajuda_truco_mineiro_nome": "🂱 Truco Mineiro",
+        "ajuda_truco_mineiro_valor": (
+        "• Manilhas fixas: 4♣ > 7♥ > A♠ > 7♦.\n"
+        "• Valores: 2 → 4 → 6 → 10 → 12 pontos.\n"
+        "• **Mão de 10:** a dupla com 10pts decide se joga ou corre.\n"
+        "• **Mão de Ferro:** ambas as duplas com 10pts — joga sem ver as cartas!"
+        ),
 
         "ajuda_premium_titulo": "👑 Rogerinho Pro",
         "ajuda_premium_desc": "Use `/premium` para assinar e desbloquear o potencial máximo!",
@@ -51,7 +75,7 @@ TEXTOS = {
         # ----------------------
         "hall_titulo": "🏆 HALL DA FAMA 🏆",
         "hall_desc": "*O pódio dos que mais jogam e menos estudam...*",
-        "hall_rodape": "Rogerinho -- V2.0.0",
+        "hall_rodape": "Rogerinho -- V2.1.0",
         "promo_gratis": "**GRATUITO** 💸",
         "promo_corre": "🚨 **CORRE QUE TÁ DE GRAÇA!**",
         "promo_de": "De:",
@@ -106,7 +130,7 @@ TEXTOS = {
         "perfil_partidas": "🎮 Partidas Jogadas",
         "perfil_titulo_campo": "🎖️ Título",
         "perfil_sem_titulo": "Sem título",
-        "perfil_rodape": "Rogerinho V2.0.0",
+        "perfil_rodape": "Rogerinho V2.1.0",
         "loja_titulo": "🏪 Loja do Servidor",
         "loja_vazia": "❌ A loja está vazia! Um admin pode adicionar itens com `/set-loja adicionar`.",
         "loja_compra_ok": "✅ Você comprou **{item}**!",
@@ -154,7 +178,31 @@ TEXTOS = {
         "ajuda_config_valor": "`/status` - Check bot status.\n`/idioma` - Change bot language.",
 
         "ajuda_mini_nome": "🎮 Fun and Minigames",
-        "ajuda_mini_valor": "`/start` - Start a game.\n`r!wordle X` - Word guessing game.",
+        "ajuda_mini_valor": (
+        "`/iniciar mode:Impostor` - Impostor game.\n"
+        "`/iniciar mode:Termo` - Word guessing game.\n"
+        "`/iniciar mode:Truco tipo_truco:Paulista formato:1x1` - Paulista Truco 1v1.\n"
+        "`/iniciar mode:Truco tipo_truco:Paulista formato:2x2` - Paulista Truco 2v2.\n"
+        "`/iniciar mode:Truco tipo_truco:Mineiro formato:1x1` - Mineiro Truco 1v1.\n"
+        "`/iniciar mode:Truco tipo_truco:Mineiro formato:2x2` - Mineiro Truco 2v2.\n"
+        "`r!termo X` - Word game (X = number of letters)."
+        ),
+
+        "ajuda_truco_valor": "Use `/iniciar mode:Truco` to start a match. Choose the type and format below:",
+        "ajuda_truco_paulista_nome": "🂡 Paulista Truco",
+        "ajuda_truco_paulista_valor": (
+        "• The wildcard changes every round (depends on the vira card).\n"
+        "• Point values: 1 → 3 → 6 → 9 → 12.\n"
+        "• **Hand of 11:** the team with 11pts decides to play or fold.\n"
+        "• **Iron Hand:** both teams at 11pts — play blind, no truco calls!"
+        ),
+        "ajuda_truco_mineiro_nome": "🂱 Mineiro Truco",
+        "ajuda_truco_mineiro_valor": (
+        "• Fixed wildcards: 4♣ > 7♥ > A♠ > 7♦.\n"
+        "• Point values: 2 → 4 → 6 → 10 → 12.\n"
+        "• **Hand of 10:** the team with 10pts decides to play or fold.\n"
+        "• **Iron Hand:** both teams at 10pts — play blind, no truco calls!"
+        ),
 
         "ajuda_premium_titulo": "👑 Rogerinho Pro",
         "ajuda_premium_desc": "Use `/premium` to subscribe and unlock full potential!",
@@ -177,7 +225,7 @@ TEXTOS = {
         # --------------------------
         "hall_titulo": "🏆 HALL OF FAME 🏆",
         "hall_desc": "*The podium for those who play the most and study the least...*",
-        "hall_rodape": "Rogerinho -- V2.0.0",
+        "hall_rodape": "Rogerinho -- V2.1.0",
         "promo_gratis": "**FREE** 💸",
         "promo_corre": "🚨 **RUN, IT'S FREE!**",
         "promo_de": "From:",
@@ -232,7 +280,7 @@ TEXTOS = {
         "perfil_partidas": "🎮 Games Played",
         "perfil_titulo_campo": "🎖️ Title",
         "perfil_sem_titulo": "No title",
-        "perfil_rodape": "Rogerinho V2.0.0",
+        "perfil_rodape": "Rogerinho V2.1.0",
         "loja_titulo": "🏪 Server Shop",
         "loja_vazia": "❌ The shop is empty! An admin can add items with `/set-loja adicionar`.",
         "loja_compra_ok": "✅ You bought **{item}**!",
