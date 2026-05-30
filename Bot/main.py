@@ -1,6 +1,7 @@
 import sys
 import os
 import stripe
+import secrets
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from dotenv import load_dotenv
@@ -9,6 +10,24 @@ load_dotenv()
 from threading import Thread
 from flask import Flask, request, jsonify
 app = Flask(__name__)
+app.secret_key = os.getenv("FLASK_SECRET_KEY", secrets.token_hex(32))
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"]   = True
+app.config["PERMANENT_SESSION_LIFETIME"] = 86400 * 7
+
+from auth import auth_bp
+from dashboard_api import api_bp
+app.register_blueprint(auth_bp)
+app.register_blueprint(api_bp)
+
+# CORS para o frontend Vercel
+@app.after_request
+def add_cors(response):
+    response.headers["Access-Control-Allow-Origin"]  = "https://rogerinho-bot.vercel.app"
+    response.headers["Access-Control-Allow-Credentials"] = "true"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    response.headers["Access-Control-Allow-Methods"] = "GET,POST,PATCH,DELETE,OPTIONS"
+    return response
 
 import discord
 from discord.ext import commands, tasks
