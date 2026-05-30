@@ -378,6 +378,14 @@ async def servidores(ctx):
     await ctx.send(f"**Servidores ({len(bot.guilds)}):**\n{lista}")
 
 # --- LOGICA DO WEBHOOK 
+@app.route('/')
+def index():
+    return jsonify(status='ok', bot='Rogerinho v2.1.0'), 200
+
+@app.route('/health')
+def health():
+    return jsonify(status='ok'), 200
+
 @app.route('/webhook', methods=['POST', 'GET'])
 def stripe_webhook():
     if request.method == 'GET':
@@ -436,7 +444,8 @@ def run_webhook():
     app.run(host='0.0.0.0', port=8080)
 
 # Inicia o Webhook em paralelo ao Bot
-Thread(target=run_webhook).start()
+t = Thread(target=run_webhook, daemon=True)
+t.start()
 
 
 # ── on_ready ──────────────────────────────────────────────────────────────────
