@@ -1,7 +1,6 @@
 import os
 import secrets
-import aiohttp
-import asyncio
+import requests
 from functools import wraps
 from flask import Blueprint, redirect, request, jsonify, session
 
@@ -23,23 +22,10 @@ def login_required(f):
         return f(*args, **kwargs)
     return decorated
 
-def _run_async(coro):
-    try:
-        loop = asyncio.get_event_loop()
-        if loop.is_running():
-            import concurrent.futures
-            with concurrent.futures.ThreadPoolExecutor() as pool:
-                future = pool.submit(asyncio.run, coro)
-                return future.result()
-        return loop.run_until_complete(coro)
-    except RuntimeError:
-        return asyncio.run(coro)
-
 # ── Rotas ─────────────────────────────────────────────────────────────────────
 
 @auth_bp.route("/auth/login")
 def login():
-    # State via URL em vez de sessão — evita problema cross-domain com cookie
     state = secrets.token_urlsafe(16)
     params = (
         f"client_id={DISCORD_CLIENT_ID}"
@@ -54,57 +40,51 @@ def login():
 
 @auth_bp.route("/auth/callback")
 def callback():
-    code  = request.args.get("code")
-
+    code = request.args.get("code")
     if not code:
         return redirect(f"{FRONTEND_URL}/dashboard.html?error=sem_codigo")
 
-    async def _trocar_token():
-        async with aiohttp.ClientSession() as s:
-            async with s.post(f"{DISCORD_API}/oauth2/token", data={
-                "client_id":     DISCORD_CLIENT_ID,
-                "client_secret": DISCORD_CLIENT_SECRET,
-                "grant_type":    "authorization_code",
-                "code":          code,
-                "redirect_uri":  DISCORD_REDIRECT_URI,
-            }) as resp:
-                if resp.status != 200:
-                    text = await resp.text()
-                    print(f"[AUTH] Erro token: {resp.status} {text}", flush=True)
-                    return None, None
-                token_data = await resp.json()
+    # Troca code por access_token — síncrono, sem asyncio
+    resp = requests.post(f"{DISCORD_API}/oauth2/token", data={
+        "client_id":     DISCORD_CLIENT_ID,
+        "client_secret": DISCORD_CLIENT_SECRET,
+        "grant_type":    "authorization_code",
+        "code":          code,
+        "redirect_uri":  DISCORD_REDIRECT_URI,
+    })
 
-            access_token = token_data.get("access_token")
-            if not access_token:
-                return None, None
-
-            headers = {"Authorization": f"Bearer {access_token}"}
-
-            async with s.get(f"{DISCORD_API}/users/@me", headers=headers) as resp:
-                user = await resp.json() if resp.status == 200 else None
-
-            async with s.get(f"{DISCORD_API}/users/@me/guilds", headers=headers) as resp:
-                guilds = await resp.json() if resp.status == 200 else []
-
-            return user, guilds
-
-    user, guilds = _run_async(_trocar_token())
-
-    if not user:
+    if resp.status_code != 200:
+        print(f"[AUTH] Erro token: {resp.status_code} {resp.text}", flush=True)
         return redirect(f"{FRONTEND_URL}/dashboard.html?error=falha_token")
 
-    session["user"]   = {
-        "id":          user["id"],
-        "username":    user["username"],
+    access_token = resp.json().get("access_token")
+    if not access_token:
+        return redirect(f"{FRONTEND_URL}/dashboard.html?error=falha_token")
+
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # Busca dados do usuário
+    user_resp = requests.get(f"{DISCORD_API}/users/@me", headers=headers)
+    if user_resp.status_code != 200:
+        return redirect(f"{FRONTEND_URL}/dashboard.html?error=falha_usuario")
+    user = user_resp.json()
+
+    # Busca servidores do usuário
+    guilds_resp = requests.get(f"{DISCORD_API}/users/@me/guilds", headers=headers)
+    guilds = guilds_resp.json() if guilds_resp.status_code == 200 else []
+
+    session["user"] = {
+        "id":            user["id"],
+        "username":      user["username"],
         "discriminator": user.get("discriminator", "0"),
-        "avatar":      user.get("avatar"),
-        "global_name": user.get("global_name") or user["username"],
+        "avatar":        user.get("avatar"),
+        "global_name":   user.get("global_name") or user["username"],
     }
     session["guilds"] = guilds
     session.permanent = True
 
-    resp = redirect(f"{FRONTEND_URL}/dashboard.html")
-    return resp
+    print(f"[AUTH] Login OK: {user['username']}", flush=True)
+    return redirect(f"{FRONTEND_URL}/dashboard.html")
 
 
 @auth_bp.route("/auth/logout")
