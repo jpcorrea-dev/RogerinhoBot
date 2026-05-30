@@ -1,34 +1,13 @@
 import sys
 import os
 import stripe
-import secrets
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from dotenv import load_dotenv
 load_dotenv()
 
-from threading import Thread
 from flask import Flask, request, jsonify
-app = Flask(__name__)
-app.secret_key = os.getenv("FLASK_SECRET_KEY", secrets.token_hex(32))
-app.config["SESSION_COOKIE_SAMESITE"] = "None"
-app.config["SESSION_COOKIE_SECURE"]   = True
-app.config["SESSION_COOKIE_HTTPONLY"] = True
-app.config["PERMANENT_SESSION_LIFETIME"] = 86400 * 7
 
-from auth import auth_bp
-from dashboard_api import api_bp
-app.register_blueprint(auth_bp)
-app.register_blueprint(api_bp)
-
-# CORS para o frontend Vercel
-@app.after_request
-def add_cors(response):
-    response.headers["Access-Control-Allow-Origin"]  = "https://rogerinho-bot.vercel.app"
-    response.headers["Access-Control-Allow-Credentials"] = "true"
-    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
-    response.headers["Access-Control-Allow-Methods"] = "GET,POST,PATCH,DELETE,OPTIONS"
-    return response
 
 import discord
 from discord.ext import commands, tasks
@@ -69,6 +48,9 @@ intents.voice_states    = True  # necessário para check de voz
 bot = commands.Bot(command_prefix="r!", intents=intents, application_id=1489619045115494461)
 
 partidas = {}
+
+# Exposto para o servidor Flask da API usar
+bot_instance = None
 
 # Registra todos os módulos
 eco_cmds.registrar(bot)
@@ -378,14 +360,6 @@ async def servidores(ctx):
     await ctx.send(f"**Servidores ({len(bot.guilds)}):**\n{lista}")
 
 # --- LOGICA DO WEBHOOK 
-@app.route('/')
-def index():
-    return jsonify(status='ok', bot='Rogerinho v2.1.0'), 200
-
-@app.route('/health')
-def health():
-    return jsonify(status='ok'), 200
-
 @app.route('/webhook', methods=['POST', 'GET'])
 def stripe_webhook():
     if request.method == 'GET':
@@ -414,7 +388,8 @@ def stripe_webhook():
         print(f"DEBUG: Session id -> {session['id']}", flush=True)
         print(f"DEBUG: Guild ID  -> {guild_id}", flush=True)
         if guild_id:
-            bot.loop.create_task(ativar_premium(guild_id, dias=30))
+            import asyncio
+            asyncio.run_coroutine_threadsafe(ativar_premium(guild_id, dias=30), bot.loop)
             print(f"✅ Webhook: Premium ativado para {guild_id}", flush=True)
         else:
             print("⚠️ Webhook: client_reference_id VAZIO!", flush=True)
@@ -432,25 +407,21 @@ def stripe_webhook():
                     meta2    = sub['metadata'] if 'metadata' in sub else {}
                     guild_id = meta2['guild_id'] if 'guild_id' in meta2 else None
             if guild_id:
-                bot.loop.create_task(ativar_premium(guild_id, dias=30))
+                asyncio.run_coroutine_threadsafe(ativar_premium(guild_id, dias=30), bot.loop)
                 print(f"✅ Renovação: Premium renovado para {guild_id}", flush=True)
             else:
                 print("⚠️ Renovação: guild_id não encontrado!", flush=True)
 
     return {'status': 'success'}, 200
             
-def run_webhook():
-    # Roda o Flask na porta 8080 exigida pela Discloud
-    app.run(host='0.0.0.0', port=8080)
 
-# Inicia o Webhook em paralelo ao Bot
-t = Thread(target=run_webhook, daemon=True)
-t.start()
 
 
 # ── on_ready ──────────────────────────────────────────────────────────────────
 @bot.event
 async def on_ready():
+    global bot_instance
+    bot_instance = bot
     await database.init_db()
     print("✅ Rogerinho Online v2.1.0!")
     print(f"WEBHOOK_SECRET carregado: {os.getenv('STRIPE_WEBHOOK_SECRET')[:8]}...", flush=True)
