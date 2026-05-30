@@ -1,12 +1,11 @@
 import sys
-import os
 import stripe
+import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from dotenv import load_dotenv
 load_dotenv()
 
-from flask import Flask, request, jsonify
 
 
 import discord
@@ -36,6 +35,7 @@ from minigames.termo.termo import registrar as registrar_termo
 from minigames.truco.jogo import iniciar_truco, LobbyTrucoView, criar_embed_lobby_truco
 from economia.moedas import adicionar_coins, COINS_MINIGAME, get_ou_criar_carteira, get_ou_criar_perfil_servidor
 from economia.premium import ativar_premium
+
 
 stripe.api_key = os.getenv("STRIPE_API_KEY")
 
@@ -358,64 +358,6 @@ async def comando_ativar_premium(ctx, guild_id: str = None, dias: int = 30):
 async def servidores(ctx):
     lista = "\n".join([f"{g.name} — `{g.id}`" for g in bot.guilds])
     await ctx.send(f"**Servidores ({len(bot.guilds)}):**\n{lista}")
-
-# --- LOGICA DO WEBHOOK 
-@app.route('/webhook', methods=['POST', 'GET'])
-def stripe_webhook():
-    if request.method == 'GET':
-        return jsonify(status="ok"), 200
-
-    payload    = request.data
-    sig_header = request.headers.get('Stripe-Signature')
-
-    if not sig_header:
-        return jsonify(error="assinatura ausente"), 400
-
-    try:
-        event = stripe.Webhook.construct_event(
-            payload, sig_header, os.getenv("STRIPE_WEBHOOK_SECRET")
-        )
-    except stripe.error.SignatureVerificationError as e:
-        print(f"❌ Assinatura inválida: {e}", flush=True)
-        return jsonify(success=False, error=str(e)), 400
-    except Exception as e:
-        print(f"❌ Erro inesperado no webhook: {e}", flush=True)
-        return jsonify(success=False, error=str(e)), 400
-
-    if event['type'] == 'checkout.session.completed':
-        session  = event['data']['object']
-        guild_id = session['client_reference_id'] if 'client_reference_id' in session else None
-        print(f"DEBUG: Session id -> {session['id']}", flush=True)
-        print(f"DEBUG: Guild ID  -> {guild_id}", flush=True)
-        if guild_id:
-            import asyncio
-            asyncio.run_coroutine_threadsafe(ativar_premium(guild_id, dias=30), bot.loop)
-            print(f"✅ Webhook: Premium ativado para {guild_id}", flush=True)
-        else:
-            print("⚠️ Webhook: client_reference_id VAZIO!", flush=True)
-
-    elif event['type'] == 'invoice.payment_succeeded':
-        invoice  = event['data']['object']
-        billing  = invoice['billing_reason'] if 'billing_reason' in invoice else None
-        if billing == "subscription_cycle":
-            metadata = invoice['metadata'] if 'metadata' in invoice else {}
-            guild_id = metadata['guild_id'] if 'guild_id' in metadata else None
-            if not guild_id:
-                sub_id = invoice['subscription'] if 'subscription' in invoice else None
-                if sub_id:
-                    sub      = stripe.Subscription.retrieve(sub_id)
-                    meta2    = sub['metadata'] if 'metadata' in sub else {}
-                    guild_id = meta2['guild_id'] if 'guild_id' in meta2 else None
-            if guild_id:
-                asyncio.run_coroutine_threadsafe(ativar_premium(guild_id, dias=30), bot.loop)
-                print(f"✅ Renovação: Premium renovado para {guild_id}", flush=True)
-            else:
-                print("⚠️ Renovação: guild_id não encontrado!", flush=True)
-
-    return {'status': 'success'}, 200
-            
-
-
 
 # ── on_ready ──────────────────────────────────────────────────────────────────
 @bot.event
