@@ -9,7 +9,7 @@ from i18n import t, obter_idioma
 
 def registrar_tasks(bot):
 
-    async def processar_epic(guild_id, canais_ids, jogos):
+    async def processar_epic(guild_id, canais_ids, jogos, cargo_id=None):
         try:
             for jogo in jogos:
                 id_jogo_str  = str(jogo['id'])
@@ -17,7 +17,11 @@ def registrar_tasks(bot):
                 promos = jogo.get('promotions')
                 if not promos or not promos.get('promotionalOffers'): continue
                 ofertas = promos['promotionalOffers'][0]['promotionalOffers']
-                is_free = any(o['discountSetting']['discountPercentage'] == 100 for o in ofertas)
+                is_free = any(
+                    o['discountSetting']['discountPercentage'] == 100
+                    or o['discountSetting']['discountPercentage'] == 0
+                    for o in ofertas
+                )
                 if not is_free: continue
                 
                 rows = await database.db_select("promos", {"id_jogo": id_jogo_str, "guild_id": guild_id})
@@ -53,7 +57,7 @@ def registrar_tasks(bot):
                     embed.add_field(name=await t(guild_id,"epic_ate"), value=f"⏳ {data_fim}", inline=True)
                 
                 if imagem: embed.set_image(url=imagem)
-                embed.set_footer(text="Rogerinho Econômico -- V2.1.0", icon_url=bot.user.display_avatar.url)
+                embed.set_footer(text="Rogerinho Econômico -- V2.0.0", icon_url=bot.user.display_avatar.url)
                 
                 view = View()
                 view.add_item(Button(label=await t(guild_id,"botao_epic"), url=link))
@@ -62,7 +66,8 @@ def registrar_tasks(bot):
                     canal = bot.get_channel(cid)
                     if canal:
                         try:
-                            await canal.send(embed=embed, view=view)
+                            mencao = f"<@&{cargo_id}>" if cargo_id else None
+                            await canal.send(content=mencao, embed=embed, view=view)
                             await asyncio.sleep(1)
                         except Exception: continue
                 
@@ -84,12 +89,15 @@ def registrar_tasks(bot):
                     jogos = dados_api['data']['Catalog']['searchStore']['elements']
             
             if especifico_canal:
-                tarefas.append(processar_epic(str(especifico_canal.guild.id), [especifico_canal.id], jogos))
+                gid = str(especifico_canal.guild.id)
+                cfg = await database.get_config(gid)
+                cargo = cfg.get("cargo_ping_epic") if cfg else None
+                tarefas.append(processar_epic(gid, [especifico_canal.id], jogos, cargo_id=cargo))
             else:
                 rows = await database.db_select("config_canais")
                 for row in rows:
-                    if row.get("canal_epic"):
-                        tarefas.append(processar_epic(row["guild_id"], [row["canal_epic"]], jogos))
+                    if row.get("canal_epic") and row.get("epic_ativo", True) != False:
+                        tarefas.append(processar_epic(row["guild_id"], [int(row["canal_epic"])], jogos, cargo_id=row.get("cargo_ping_epic")))
             if tarefas:
                 await asyncio.gather(*tarefas, return_exceptions=True)
         except Exception as e:

@@ -107,7 +107,7 @@ def registrar_tasks(bot):
                 await asyncio.sleep(1)
         return list(jogos_busca.values())
 
-    async def enviar_card_jogo(canal, jogo, guild_id):
+    async def enviar_card_jogo(canal, jogo, guild_id, cargo_id=None):
         nome   = jogo.get("name", "Jogo Desconhecido")
         id_app = jogo.get("id")
         link   = f"https://store.steampowered.com/app/{id_app}"
@@ -134,10 +134,12 @@ def registrar_tasks(bot):
         if imagem: embed.set_image(url=imagem)
         embed.set_footer(text="Rogerinho Econômico -- V2.1.0", icon_url=bot.user.display_avatar.url)
         
-        await canal.send(content=conteudo, embed=embed, view=view)
+        mencao = f"<@&{cargo_id}>" if cargo_id else None
+        content_final = " ".join(filter(None, [mencao, conteudo])) or None
+        await canal.send(content=content_final, embed=embed, view=view)
         await asyncio.sleep(0.5)
 
-    async def processar_promos(guild_id, canais_ids):
+    async def processar_promos(guild_id, canais_ids, cargo_id=None):
         try:
             jogos = await buscar_todos_jogos_em_promo()
             print(f"🎮 Steam: {len(jogos)} jogos para guild {guild_id}")
@@ -151,7 +153,7 @@ def registrar_tasks(bot):
                 if not rows:
                     for cid in canais_ids:
                         canal = bot.get_channel(cid)
-                        if canal: await enviar_card_jogo(canal, jogo, guild_id)
+                        if canal: await enviar_card_jogo(canal, jogo, guild_id, cargo_id=cargo_id)
                     await database.db_insert("promos", {
                         "id_jogo": id_jogo_str, "guild_id": guild_id,
                         "preco_visto": float(preco_novo_centavos), "nome_jogo": nome_jogo
@@ -161,7 +163,7 @@ def registrar_tasks(bot):
                     if preco_novo_centavos < preco_antigo:
                         for cid in canais_ids:
                             canal = bot.get_channel(cid)
-                            if canal: await enviar_card_jogo(canal, jogo, guild_id)
+                            if canal: await enviar_card_jogo(canal, jogo, guild_id, cargo_id=cargo_id)
                         await database.db_update("promos",
                             {"id_jogo": id_jogo_str, "guild_id": guild_id},
                             {"preco_visto": float(preco_novo_centavos)})
@@ -185,12 +187,15 @@ def registrar_tasks(bot):
     async def verificar_promos_pagas(especifico_canal=None):
         tarefas = [] # Correção crucial: definida aqui fora
         if especifico_canal:
-            tarefas.append(processar_promos(str(especifico_canal.guild.id), [especifico_canal.id]))
+            gid = str(especifico_canal.guild.id)
+            cfg = await database.get_config(gid)
+            cargo = cfg.get("cargo_ping_steam") if cfg else None
+            tarefas.append(processar_promos(gid, [especifico_canal.id], cargo_id=cargo))
         else:
             rows = await database.db_select("config_canais")
             for row in rows:
-                if row.get("canal_steam"):
-                    tarefas.append(processar_promos(row["guild_id"], [row["canal_steam"]]))
+                if row.get("canal_steam") and row.get("steam_ativo", True) != False:
+                    tarefas.append(processar_promos(row["guild_id"], [int(row["canal_steam"])], cargo_id=row.get("cargo_ping_steam")))
         if tarefas:
             await asyncio.gather(*tarefas, return_exceptions=True)
 
