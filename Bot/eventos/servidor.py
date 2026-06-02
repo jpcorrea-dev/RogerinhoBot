@@ -1,6 +1,20 @@
+import io
 import discord
+import aiohttp
 import database
 from i18n import t
+from eventos.boas_vindas_canvas import gerar_boas_vindas_canvas
+
+async def _buscar_avatar(url: str) -> bytes:
+    """Baixa o avatar do membro como bytes."""
+    try:
+        async with aiohttp.ClientSession() as s:
+            async with s.get(url) as r:
+                if r.status == 200:
+                    return await r.read()
+    except Exception:
+        pass
+    return b""
 
 def registrar(bot):
 
@@ -43,3 +57,88 @@ def registrar(bot):
                 print(f"🗑️ Canal Epic removido — guild {channel.guild.id}")
         except Exception as e:
             print(f"Erro ao remover canal: {e}")
+
+    # ── Boas-vindas ───────────────────────────────────────────────────────────
+
+    @bot.event
+    async def on_member_join(member):
+        guild    = member.guild
+        guild_id = str(guild.id)
+        try:
+            config = await database.get_config(guild_id)
+            if not config:
+                return
+
+            # Cargo automático
+            cargo_id = config.get("cargo_boas_vindas")
+            if cargo_id:
+                try:
+                    cargo = guild.get_role(int(cargo_id))
+                    if cargo:
+                        await member.add_roles(cargo, reason="Cargo automático de boas-vindas")
+                except Exception as e:
+                    print(f"[JOIN] Erro ao atribuir cargo: {e}")
+
+            # Canvas
+            canal_id = config.get("canal_boas_vindas")
+            if not canal_id:
+                return
+
+            canal = guild.get_channel(int(canal_id))
+            if not canal:
+                return
+
+            av_url    = member.display_avatar.replace(size=256, format="png").url
+            av_bytes  = await _buscar_avatar(av_url)
+            buf       = await gerar_boas_vindas_canvas(
+                nome          = member.display_name,
+                avatar_bytes  = av_bytes,
+                nome_servidor = guild.name,
+                total_membros = guild.member_count,
+                entrada       = True,
+            )
+            await canal.send(
+                content = f"👋 Bem-vindo(a) ao **{guild.name}**, {member.mention}!",
+                file    = discord.File(fp=buf, filename="boas_vindas.png")
+            )
+            print(f"[JOIN] Boas-vindas enviado para {member.display_name} em {guild.name}")
+
+        except Exception as e:
+            print(f"[JOIN] Erro no on_member_join: {e}")
+
+    # ── Saída ─────────────────────────────────────────────────────────────────
+
+    @bot.event
+    async def on_member_remove(member):
+        guild    = member.guild
+        guild_id = str(guild.id)
+        try:
+            config = await database.get_config(guild_id)
+            if not config:
+                return
+
+            canal_id = config.get("canal_boas_vindas")
+            if not canal_id:
+                return
+
+            canal = guild.get_channel(int(canal_id))
+            if not canal:
+                return
+
+            av_url   = member.display_avatar.replace(size=256, format="png").url
+            av_bytes = await _buscar_avatar(av_url)
+            buf      = await gerar_boas_vindas_canvas(
+                nome          = member.display_name,
+                avatar_bytes  = av_bytes,
+                nome_servidor = guild.name,
+                total_membros = guild.member_count,
+                entrada       = False,
+            )
+            await canal.send(
+                content = f"👋 **{member.display_name}** saiu do servidor.",
+                file    = discord.File(fp=buf, filename="saida.png")
+            )
+            print(f"[LEAVE] Mensagem de saída enviada para {member.display_name} em {guild.name}")
+
+        except Exception as e:
+            print(f"[LEAVE] Erro no on_member_remove: {e}")

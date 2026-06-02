@@ -275,6 +275,24 @@ def registrar(bot):
         )
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
+    @loja_adicionar.error
+    async def loja_adicionar_error(interaction: discord.Interaction, error):
+        if isinstance(error, app_commands.errors.MissingPermissions):
+            await interaction.response.send_message(
+                "🔒 Você precisa ser **Administrador** do servidor para usar este comando.", ephemeral=True)
+
+    @loja_remover.error
+    async def loja_remover_error(interaction: discord.Interaction, error):
+        if isinstance(error, app_commands.errors.MissingPermissions):
+            await interaction.response.send_message(
+                "🔒 Você precisa ser **Administrador** do servidor para usar este comando.", ephemeral=True)
+
+    @loja_listar.error
+    async def loja_listar_error(interaction: discord.Interaction, error):
+        if isinstance(error, app_commands.errors.MissingPermissions):
+            await interaction.response.send_message(
+                "🔒 Você precisa ser **Administrador** do servidor para usar este comando.", ephemeral=True)
+
     bot.tree.add_command(loja_group)
 
     # ── Comando principal da loja ─────────────────────────────────────────────

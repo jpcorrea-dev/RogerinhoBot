@@ -18,6 +18,11 @@ def registrar(bot):
             await ctx.send(await t(guild_id,"steam_buscando"))
             await bot.verificar_promos_pagas(especifico_canal=ctx.channel)
 
+    @set_steam.error
+    async def set_steam_error(ctx, error):
+        if isinstance(error, commands.MissingPermissions):
+            await ctx.send("🔒 Você precisa ser **Administrador** do servidor para usar este comando.", delete_after=10)
+
     @bot.command(name="set-epic")
     @commands.has_permissions(administrator=True)
     async def set_epic(ctx):
@@ -32,8 +37,18 @@ def registrar(bot):
             await ctx.send(await t(guild_id,"epic_buscando"))
             await bot.verificar_epic_gratis(especifico_canal=ctx.channel)
 
+    @set_epic.error
+    async def set_epic_error(ctx, error):
+        if isinstance(error, commands.MissingPermissions):
+            await ctx.send("🔒 Você precisa ser **Administrador** do servidor para usar este comando.", delete_after=10)
+
     @bot.command(name="set-all")
     @commands.has_permissions(administrator=True)
     async def set_all(ctx):
         await ctx.invoke(bot.get_command("set-steam"))
         await ctx.invoke(bot.get_command("set-epic"))
+
+    @set_all.error
+    async def set_all_error(ctx, error):
+        if isinstance(error, commands.MissingPermissions):
+            await ctx.send("🔒 Você precisa ser **Administrador** do servidor para usar este comando.", delete_after=10)

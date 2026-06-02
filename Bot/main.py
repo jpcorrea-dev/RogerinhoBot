@@ -365,7 +365,7 @@ async def on_ready():
     global bot_instance
     bot_instance = bot
     await database.init_db()
-    print("✅ Rogerinho Online v2.1.0!")
+    print("✅ Rogerinho Online v2.1.5!")
     print(f"WEBHOOK_SECRET carregado: {os.getenv('STRIPE_WEBHOOK_SECRET')[:8]}...", flush=True)
     carregar_skins_essenciais() 
     if not bot.verificar_promos_pagas.is_running():       bot.verificar_promos_pagas.start()
@@ -373,7 +373,7 @@ async def on_ready():
     if not bot.check_voz.is_running():                    bot.check_voz.start()
     if not limpar_partidas.is_running():                  limpar_partidas.start()
     if not check_itens_expirados.is_running():            check_itens_expirados.start()
-    await bot.change_presence(activity=discord.Game(name="r!ajuda || v2.1.0"))
+    await bot.change_presence(activity=discord.Game(name="r!ajuda || v2.1.5"))
     try:
         synced = await bot.tree.sync()
         print(f"✅ Sincronizados {len(synced)} comandos de barra.")

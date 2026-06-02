@@ -22,6 +22,12 @@ def registrar(bot):
             {"guild_id": guild_id, "gartic_ativo": True}, upsert=True)
         await interaction.response.send_message("✅ Contagem do Gartic **ativada**!", ephemeral=True)
 
+    @gartic_ativar.error
+    async def gartic_ativar_error(interaction: discord.Interaction, error):
+        if isinstance(error, app_commands.errors.MissingPermissions):
+            await interaction.response.send_message(
+                "🔒 Você precisa ser **Administrador** do servidor para usar este comando.", ephemeral=True)
+
     @gartic_group.command(name="desativar", description="Desativa a contagem de pontos do Gartic (Pro)")
     @app_commands.checks.has_permissions(administrator=True)
     async def gartic_desativar(interaction: discord.Interaction):
@@ -35,6 +41,12 @@ def registrar(bot):
         await database.db_insert("config_canais",
             {"guild_id": guild_id, "gartic_ativo": False}, upsert=True)
         await interaction.response.send_message("✅ Contagem do Gartic **desativada**!", ephemeral=True)
+
+    @gartic_desativar.error
+    async def gartic_desativar_error(interaction: discord.Interaction, error):
+        if isinstance(error, app_commands.errors.MissingPermissions):
+            await interaction.response.send_message(
+                "🔒 Você precisa ser **Administrador** do servidor para usar este comando.", ephemeral=True)
 
     @gartic_group.command(name="canal", description="Define em qual canal o Gartic será monitorado (deixe vazio para todos) (Pro)")
     @app_commands.describe(canal="Canal a monitorar (deixe vazio para monitorar todos)")
@@ -56,6 +68,12 @@ def registrar(bot):
         else:
             await interaction.response.send_message(
                 "✅ Gartic monitorado em **todos os canais**!", ephemeral=True)
+
+    @gartic_canal.error
+    async def gartic_canal_error(interaction: discord.Interaction, error):
+        if isinstance(error, app_commands.errors.MissingPermissions):
+            await interaction.response.send_message(
+                "🔒 Você precisa ser **Administrador** do servidor para usar este comando.", ephemeral=True)
 
     bot.tree.add_command(gartic_group)
 
@@ -122,3 +140,8 @@ def registrar(bot):
         embed.set_thumbnail(url=interaction.client.user.display_avatar.url)
 
         await interaction.response.send_message(embed=embed, ephemeral=True)
+    @status_global.error
+    async def status_global_error(interaction: discord.Interaction, error):
+        if isinstance(error, app_commands.errors.MissingPermissions):
+            await interaction.response.send_message(
+                "🔒 Você precisa ser **Administrador** do servidor para usar este comando.", ephemeral=True)

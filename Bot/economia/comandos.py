@@ -16,6 +16,11 @@ def registrar(bot):
         await ctx.send((await t(guild_id, "rank_config_ok")).format(mencao=ctx.channel.mention))
         await atualizar_hall_da_fama(bot, ctx.guild)
 
+    @set_ranking.error
+    async def set_ranking_error(ctx, error):
+        if isinstance(error, commands.MissingPermissions):
+            await ctx.send("🔒 Você precisa ser **Administrador** do servidor para usar este comando.", delete_after=10)
+
     @bot.command(name="set-pts")
     @commands.has_permissions(administrator=True)
     async def ajustar_pontos(ctx, membro: commands.MemberConverter, quantidade: int):
@@ -34,6 +39,15 @@ def registrar(bot):
         await ctx.send((await t(guild_id, "pts_ok")).format(sinal=sinal, qtd=quantidade, nome=nome))
         await atualizar_hall_da_fama(bot, ctx.guild)
 
+    @ajustar_pontos.error
+    async def ajustar_pontos_error(ctx, error):
+        if isinstance(error, commands.MissingPermissions):
+            await ctx.send("🔒 Você precisa ser **Administrador** do servidor para usar este comando.", delete_after=10)
+        elif isinstance(error, commands.MissingRequiredArgument):
+            await ctx.send("❌ Uso correto: `r!set-pts @usuário <quantidade>`\nEx: `r!set-pts @João +10` ou `r!set-pts @João -5`", delete_after=15)
+        elif isinstance(error, commands.BadArgument):
+            await ctx.send("❌ Membro não encontrado. Mencione um usuário válido do servidor.", delete_after=10)
+
     @bot.command(name="resetar")
     @commands.has_permissions(administrator=True)
     async def resetar(ctx):
@@ -44,3 +58,8 @@ def registrar(bot):
         await database.db_delete("ranking", {"id_servidor": guild_id})
         await ctx.send(await t(guild_id, "rank_resetado"))
         await atualizar_hall_da_fama(bot, ctx.guild)
+
+    @resetar.error
+    async def resetar_error(ctx, error):
+        if isinstance(error, commands.MissingPermissions):
+            await ctx.send("🔒 Você precisa ser **Administrador** do servidor para usar este comando.", delete_after=10)

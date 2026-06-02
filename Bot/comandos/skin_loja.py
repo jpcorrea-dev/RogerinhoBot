@@ -56,3 +56,9 @@ def registrar(bot):
         await interaction.followup.send(
             f"✅ Sucesso! O tema da loja foi alterado para **{tema.name}**."
         )
+
+    @skin_loja.error
+    async def skin_loja_error(interaction: discord.Interaction, error):
+        if isinstance(error, app_commands.errors.MissingPermissions):
+            await interaction.response.send_message(
+                "🔒 Você precisa ser **Administrador** do servidor para usar este comando.", ephemeral=True)
