@@ -187,12 +187,10 @@ async def gerar_boas_vindas_canvas(
     servidor_limpo = limpar_texto(nome_servidor)[:30]
     texto_sombra(draw, (texto_x, centro_y + 25), servidor_limpo, f_sub, CINZA_CLARO)
 
-    # rodapé: membro nº X
+    # rodapé: só mostra na entrada
     if entrada:
         rodape = f"MEMBRO N  {total_membros}"
-    else:
-        rodape = f"O SERVIDOR TEM {total_membros} MEMBROS"
-    texto_sombra(draw, (texto_x, centro_y + 65), rodape, f_rodape, CINZA_TEXTO)
+        texto_sombra(draw, (texto_x, centro_y + 65), rodape, f_rodape, CINZA_TEXTO)
 
     # 6. Borda sutil na imagem inteira
     ImageDraw.Draw(img).rounded_rectangle(

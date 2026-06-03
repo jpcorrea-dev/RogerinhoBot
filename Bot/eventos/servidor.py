@@ -117,7 +117,8 @@ def registrar(bot):
             if not config:
                 return
 
-            canal_id = config.get("canal_boas_vindas")
+            # Usa canal_saida se configurado, senão cai no canal_boas_vindas
+            canal_id = config.get("canal_saida") or config.get("canal_boas_vindas")
             if not canal_id:
                 return
 
