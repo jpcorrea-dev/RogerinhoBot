@@ -98,10 +98,9 @@ def registrar(bot):
                 entrada       = True,
             )
             await canal.send(
-                content = f"👋 Bem-vindo(a) ao **{guild.name}**, {member.mention}!",
+                content = f"👋 Bem-vindo(a) {member.mention}!",
                 file    = discord.File(fp=buf, filename="boas_vindas.png")
             )
-            print(f"[JOIN] Boas-vindas enviado para {member.display_name} em {guild.name}")
 
         except Exception as e:
             print(f"[JOIN] Erro no on_member_join: {e}")
@@ -139,7 +138,6 @@ def registrar(bot):
                 content = f"👋 **{member.display_name}** saiu do servidor.",
                 file    = discord.File(fp=buf, filename="saida.png")
             )
-            print(f"[LEAVE] Mensagem de saída enviada para {member.display_name} em {guild.name}")
 
         except Exception as e:
             print(f"[LEAVE] Erro no on_member_remove: {e}")

@@ -1,6 +1,7 @@
 import io
 import os
 from PIL import Image, ImageDraw, ImageFont
+from config import VERSAO
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -126,10 +127,9 @@ def gerar_frame(
                 cy = y1 + cel // 2
                 draw.text((cx, cy), letra, fill=COR_FRENTE, font=fonte, anchor="mm")
 
-    # Adicionando a marca d'água sutil (v2.0.0) integrada ao fundo[cite: 2]
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw_overlay = ImageDraw.Draw(overlay)
-    draw_overlay.text((W - 10, H - 10), "ROGERINHO BOT v2.1.0", fill=COR_MARCA_AGUA, font=fonte_marca, anchor="rs")
+    draw_overlay.text((W - 10, H - 10), f"ROGERINHO BOT {VERSAO}", fill=COR_MARCA_AGUA, font=fonte_marca, anchor="rs")
     img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
 
     buf = io.BytesIO()

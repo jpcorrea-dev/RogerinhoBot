@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dotenv import load_dotenv
 load_dotenv()
 
-
+from config import VERSAO
 
 import discord
 from discord.ext import commands, tasks
@@ -35,7 +35,6 @@ from minigames.termo.termo import registrar as registrar_termo
 from minigames.truco.jogo import iniciar_truco, LobbyTrucoView, criar_embed_lobby_truco
 from economia.moedas import adicionar_coins, COINS_MINIGAME, get_ou_criar_carteira, get_ou_criar_perfil_servidor
 from economia.premium import ativar_premium
-
 
 stripe.api_key = os.getenv("STRIPE_API_KEY")
 
@@ -365,7 +364,7 @@ async def on_ready():
     global bot_instance
     bot_instance = bot
     await database.init_db()
-    print("✅ Rogerinho Online v2.1.5!")
+    print(f"✅ Rogerinho Online {VERSAO}")
     print(f"WEBHOOK_SECRET carregado: {os.getenv('STRIPE_WEBHOOK_SECRET')[:8]}...", flush=True)
     carregar_skins_essenciais() 
     if not bot.verificar_promos_pagas.is_running():       bot.verificar_promos_pagas.start()
@@ -373,7 +372,7 @@ async def on_ready():
     if not bot.check_voz.is_running():                    bot.check_voz.start()
     if not limpar_partidas.is_running():                  limpar_partidas.start()
     if not check_itens_expirados.is_running():            check_itens_expirados.start()
-    await bot.change_presence(activity=discord.Game(name="r!ajuda || v2.1.5"))
+    await bot.change_presence(activity=discord.Game(name=f"r!ajuda || {VERSAO}"))
     try:
         synced = await bot.tree.sync()
         print(f"✅ Sincronizados {len(synced)} comandos de barra.")

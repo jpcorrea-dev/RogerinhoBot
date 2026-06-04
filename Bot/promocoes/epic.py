@@ -6,6 +6,7 @@ from discord.ext import tasks
 from discord.ui import View, Button
 import database
 from i18n import t, obter_idioma
+from config import VERSAO
 
 def registrar_tasks(bot):
 
@@ -57,7 +58,7 @@ def registrar_tasks(bot):
                     embed.add_field(name=await t(guild_id,"epic_ate"), value=f"⏳ {data_fim}", inline=True)
                 
                 if imagem: embed.set_image(url=imagem)
-                embed.set_footer(text="Rogerinho Econômico -- V2.0.0", icon_url=bot.user.display_avatar.url)
+                embed.set_footer(text=f"Rogerinho Econômico -- {VERSAO}", icon_url=bot.user.display_avatar.url)
                 
                 view = View()
                 view.add_item(Button(label=await t(guild_id,"botao_epic"), url=link))

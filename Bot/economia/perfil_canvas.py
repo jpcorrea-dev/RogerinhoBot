@@ -2,6 +2,7 @@ import io
 import os
 import time
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from config import VERSAO
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -237,7 +238,7 @@ async def gerar_perfil_canvas(
         desenhar_texto_sombra(draw, (W//2, b_y + 55), f"Expira em {horas}h {mins}m", f_pequena, CINZA_CLARO, anchor="mm")
 
     # 7. Rodapé e Borda Externa
-    draw.text((W // 2, H - 25), "ROGERINHO V2.1.0", fill=(*CINZA_TEXTO, 120), font=f_pequena, anchor="mm")
+    draw.text((W // 2, H - 25), f"ROGERINHO {VERSAO}", fill=(*CINZA_TEXTO, 120), font=f_pequena, anchor="mm")
     
     # Borda sutil em volta da imagem inteira
     ImageDraw.Draw(img).rounded_rectangle([1, 1, W-2, H-2], radius=16, outline=(255,255,255,20), width=2)

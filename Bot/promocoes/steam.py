@@ -5,6 +5,7 @@ from discord.ext import tasks
 from discord.ui import View, Button
 import database
 from i18n import t
+from config import VERSAO
 
 def registrar_tasks(bot):
 
@@ -132,7 +133,7 @@ def registrar_tasks(bot):
         embed.set_thumbnail(url="https://logospng.org/download/steam/steam-512.png")
         
         if imagem: embed.set_image(url=imagem)
-        embed.set_footer(text="Rogerinho Econômico -- V2.1.0", icon_url=bot.user.display_avatar.url)
+        embed.set_footer(text=f"Rogerinho Econômico -- {VERSAO}", icon_url=bot.user.display_avatar.url)
         
         mencao = f"<@&{cargo_id}>" if cargo_id else None
         content_final = " ".join(filter(None, [mencao, conteudo])) or None
