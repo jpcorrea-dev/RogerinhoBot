@@ -216,19 +216,25 @@ async def gerar_perfil_canvas(
         (40 + card_w + gap_x,  start_y + card_h + gap_y, "NÍVEL",    f"{pontos // 100}",                       AZUL_CLARO, icone_level),
     ]
 
+    ICON_SIZE = 48
+
     for x, y, label, valor, cor_v, icone in coords_cards:
         criar_painel_glassmorphism(img, x, y, x + card_w, y + card_h, raio=16)
         draw = ImageDraw.Draw(img)
 
-        # Ícone no canto superior direito do card
-        if icone:
-            ic_x = x + card_w - ICON_SIZE - 14
-            ic_y = y + 12
-            img.paste(icone, (ic_x, ic_y), icone)
-            draw = ImageDraw.Draw(img)
-
+        # Label no topo
         desenhar_texto_sombra(draw, (x + 20, y + 25), label, f_label, CINZA_TEXTO, anchor="ls")
-        desenhar_texto_sombra(draw, (x + 20, y + 75), valor, f_valor, cor_v, anchor="ls")
+
+        # Ícone + valor na mesma linha
+        if icone:
+            ic = icone.resize((ICON_SIZE, ICON_SIZE), Image.LANCZOS)
+            ic_y = y + card_h - ICON_SIZE - 16
+            img.paste(ic, (x + 16, ic_y), ic)
+            draw = ImageDraw.Draw(img)
+            # Valor deslocado para direita do ícone
+            desenhar_texto_sombra(draw, (x + 16 + ICON_SIZE + 10, ic_y + ICON_SIZE // 2 + 2), valor, f_valor, cor_v, anchor="lm")
+        else:
+            desenhar_texto_sombra(draw, (x + 20, y + 75), valor, f_valor, cor_v, anchor="ls")
 
     # 5. Barra de Progresso de Pontos (Full Width)
     bar_y = start_y + (card_h * 2) + (gap_y * 2) + 10
