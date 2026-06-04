@@ -216,7 +216,7 @@ async def gerar_perfil_canvas(
         (40 + card_w + gap_x,  start_y + card_h + gap_y, "NÍVEL",    f"{pontos // 100}",                       AZUL_CLARO, icone_level),
     ]
 
-    ICON_SIZE = 48
+    ICON_SIZE = 60
 
     for x, y, label, valor, cor_v, icone in coords_cards:
         criar_painel_glassmorphism(img, x, y, x + card_w, y + card_h, raio=16)
