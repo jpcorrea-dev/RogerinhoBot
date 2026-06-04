@@ -2,7 +2,6 @@ import io
 import os
 import time
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-from config import VERSAO
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -157,6 +156,21 @@ async def gerar_perfil_canvas(
     img  = Image.new("RGBA", (W, H), AZUL_ESCURO)
     draw = ImageDraw.Draw(img)
 
+    # ── Pré-carrega ícones dos cards (36x36, RGBA) ────────────────────────────
+    ICON_SIZE = 36
+    def carregar_icone(nome):
+        try:
+            path = os.path.join(BASE_DIR, "img", "perfil", nome)
+            ic   = Image.open(path).convert("RGBA").resize((ICON_SIZE, ICON_SIZE), Image.LANCZOS)
+            return ic
+        except Exception:
+            return None
+
+    icone_ranking  = carregar_icone("ranking.png")
+    icone_coins    = carregar_icone("coins.png")
+    icone_partidas = carregar_icone("partidas.png")
+    icone_level    = carregar_icone("level.png")
+
     # 1. Fundo Premium
     desenhar_fundo_premium(img)
 
@@ -196,15 +210,23 @@ async def gerar_perfil_canvas(
     card_h = 110
 
     coords_cards = [
-        (40, start_y, "RANKING", str(posicao) + "º" if str(posicao).isdigit() else posicao, DOURADO),
-        (40 + card_w + gap_x, start_y, "COINS", f"{coins:,}".replace(",", "."), BRANCO),
-        (40, start_y + card_h + gap_y, "PARTIDAS", str(partidas), BRANCO),
-        (40 + card_w + gap_x, start_y + card_h + gap_y, "NÍVEL", f"{pontos // 100}", AZUL_CLARO)
+        (40,                    start_y, "RANKING",  str(posicao) + "º" if str(posicao).isdigit() else posicao, DOURADO,   icone_ranking),
+        (40 + card_w + gap_x,  start_y, "COINS",    f"{coins:,}".replace(",", "."),                            BRANCO,    icone_coins),
+        (40,                    start_y + card_h + gap_y, "PARTIDAS", str(partidas),                            BRANCO,    icone_partidas),
+        (40 + card_w + gap_x,  start_y + card_h + gap_y, "NÍVEL",    f"{pontos // 100}",                       AZUL_CLARO, icone_level),
     ]
 
-    for x, y, label, valor, cor_v in coords_cards:
+    for x, y, label, valor, cor_v, icone in coords_cards:
         criar_painel_glassmorphism(img, x, y, x + card_w, y + card_h, raio=16)
         draw = ImageDraw.Draw(img)
+
+        # Ícone no canto superior direito do card
+        if icone:
+            ic_x = x + card_w - ICON_SIZE - 14
+            ic_y = y + 12
+            img.paste(icone, (ic_x, ic_y), icone)
+            draw = ImageDraw.Draw(img)
+
         desenhar_texto_sombra(draw, (x + 20, y + 25), label, f_label, CINZA_TEXTO, anchor="ls")
         desenhar_texto_sombra(draw, (x + 20, y + 75), valor, f_valor, cor_v, anchor="ls")
 
@@ -238,7 +260,7 @@ async def gerar_perfil_canvas(
         desenhar_texto_sombra(draw, (W//2, b_y + 55), f"Expira em {horas}h {mins}m", f_pequena, CINZA_CLARO, anchor="mm")
 
     # 7. Rodapé e Borda Externa
-    draw.text((W // 2, H - 25), f"ROGERINHO {VERSAO}", fill=(*CINZA_TEXTO, 120), font=f_pequena, anchor="mm")
+    draw.text((W // 2, H - 25), "ROGERINHO V2.1.0", fill=(*CINZA_TEXTO, 120), font=f_pequena, anchor="mm")
     
     # Borda sutil em volta da imagem inteira
     ImageDraw.Draw(img).rounded_rectangle([1, 1, W-2, H-2], radius=16, outline=(255,255,255,20), width=2)
