@@ -1,6 +1,14 @@
 """
-canvas.py — Renderiza a mesa de Blackjack do Rogerinho
-Mesa 900x560, fundo feltro verde, dealer Rogerinho em cima, jogador em baixo
+canvas.py — Mesa de Blackjack do Rogerinho  (v2 — layout corrigido)
+
+Layout vertical:
+  [Rogerinho dealer]          ← topo, centralizado
+  [cartas dealer]             ← zona dealer
+  ──── ROGERINHO CASINO ────  ← divisória central
+  [cartas jogador]            ← zona jogador
+  [avatar  nome]              ← rodapé da zona jogador
+
+HUD de aposta: painel lateral esquerdo elegante
 """
 
 import io
@@ -11,26 +19,41 @@ BASE_DIR   = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__f
 CARTAS_DIR = os.path.join(BASE_DIR, "img", "cartas")
 IMG_DIR    = os.path.join(BASE_DIR, "img")
 
-W, H = 900, 580
+W, H = 920, 600
 
-# Cores
-VERDE_FELTRO  = (27,  94,  32)
-VERDE_ESCURO  = (18,  66,  22)
-VERDE_BORDA   = (46, 125,  50)
-DOURADO       = (255, 215,   0)
-BRANCO        = (255, 255, 255)
-PRETO         = (0,     0,   0)
-VERMELHO      = (200,  30,  30)
-CINZA_CLARO   = (210, 210, 210)
-SEMI_PRETO    = (0, 0, 0, 140)
+# ── Paleta ────────────────────────────────────────────────────────────────────
+VERDE_FELTRO = (22,  88,  30)
+VERDE_ESCURO = (15,  62,  20)
+VERDE_MEDIO  = (28, 110,  38)
+VERDE_BORDA  = (52, 140,  60)
+DOURADO      = (212, 175,  55)
+DOURADO_VIV  = (255, 215,   0)
+BRANCO       = (255, 255, 255)
+PRETO        = (  0,   0,   0)
+VERMELHO     = (200,  30,  30)
+CINZA_CLARO  = (200, 205, 215)
+CINZA_ESCURO = (100, 110, 120)
 
-CARTA_W = 90
-CARTA_H = int(CARTA_W * 1.4)
-CARTA_VIRADA_COR = (30, 50, 120)
+CARTA_W = 88
+CARTA_H = int(CARTA_W * 1.42)
 
-NAIPE_SIMBOLO = {"paus": "♣", "espadas": "♠", "copas": "♥", "ouros": "♦"}
-NAIPE_COR     = {"paus": PRETO, "espadas": PRETO, "copas": VERMELHO, "ouros": VERMELHO}
+NAIPE_SIM = {"paus": "♣", "espadas": "♠", "copas": "♥", "ouros": "♦"}
+NAIPE_COR = {"paus": PRETO, "espadas": PRETO, "copas": VERMELHO, "ouros": VERMELHO}
 
+# Zonas verticais
+Y_DEALER_CARTAS  = 148          # topo das cartas do dealer
+Y_DIVISORIA      = H // 2       # linha central
+Y_JOGADOR_CARTAS = H // 2 + 28  # topo das cartas do jogador
+Y_AVATAR         = H - 72       # centro do avatar (abaixo das cartas)
+
+AV_SIZE  = 44
+HUD_X    = 12
+HUD_Y    = H // 2 - 52
+HUD_W    = 148
+HUD_H    = 104
+
+
+# ── Utilitários ───────────────────────────────────────────────────────────────
 
 def carregar_fonte(tamanho):
     for nome in ["BebasNeue-Regular.ttf", "Jersey10-Regular.ttf", "DejaVuSans-Bold.ttf"]:
@@ -45,217 +68,288 @@ def carregar_fonte(tamanho):
 
 
 def limpar(texto):
-    return "".join(c for c in str(texto) if ord(c) < 65536 and not (0x1F300 <= ord(c) <= 0x1FBFF))
+    return "".join(c for c in str(texto)
+                   if ord(c) < 65536 and not (0x1F300 <= ord(c) <= 0x1FBFF))
 
 
-def carregar_carta(valor, naipe):
-    path = os.path.join(CARTAS_DIR, f"{valor}_{naipe}.png")
-    try:
-        return Image.open(path).convert("RGBA").resize((CARTA_W, CARTA_H), Image.LANCZOS)
-    except Exception:
-        # Fallback: desenha a carta
-        img = Image.new("RGBA", (CARTA_W, CARTA_H), (252, 248, 235, 255))
-        d   = ImageDraw.Draw(img)
-        cor = NAIPE_COR.get(naipe, PRETO)
-        sim = NAIPE_SIMBOLO.get(naipe, "?")
-        d.rounded_rectangle([2, 2, CARTA_W-3, CARTA_H-3], radius=7, fill=(252,248,235,255), outline=cor, width=2)
-        d.text((7, 5),  valor, fill=cor, font=carregar_fonte(14))
-        d.text((7, 18), sim,   fill=cor, font=carregar_fonte(12))
-        d.text((CARTA_W//2, CARTA_H//2), sim, fill=(*cor, 80), font=carregar_fonte(32), anchor="mm")
-        return img
-
-
-def carta_virada():
-    img = Image.new("RGBA", (CARTA_W, CARTA_H), (252, 248, 235, 255))
-    d   = ImageDraw.Draw(img)
-    d.rounded_rectangle([2, 2, CARTA_W-3, CARTA_H-3], radius=7,
-                        fill=CARTA_VIRADA_COR, outline=(20, 40, 100, 255), width=2)
-    # Padrão xadrez sutil
-    for i in range(0, CARTA_W, 8):
-        for j in range(0, CARTA_H, 8):
-            if (i + j) % 16 == 0:
-                d.rectangle([i+2, j+2, i+5, j+5], fill=(40, 70, 150, 120))
-    d.text((CARTA_W//2, CARTA_H//2), "?", fill=(255,255,255,180),
-           font=carregar_fonte(28), anchor="mm")
-    return img
-
-
-def avatar_circular(img_bytes, size):
-    try:
-        av = Image.open(io.BytesIO(img_bytes)).convert("RGBA").resize((size, size), Image.LANCZOS)
-    except Exception:
-        av = Image.new("RGBA", (size, size), (80, 80, 120, 255))
-    mask = Image.new("L", (size, size), 0)
-    ImageDraw.Draw(mask).ellipse([0, 0, size, size], fill=255)
-    av.putalpha(mask)
-    return av
-
-
-def colar_com_sombra(base, elem, x, y):
-    shadow = Image.new("RGBA", base.size, (0, 0, 0, 0))
-    shadow_elem = Image.new("RGBA", elem.size, (0, 0, 0, 90))
-    if elem.mode == "RGBA":
-        shadow_elem.putalpha(elem.split()[3])
-    shadow.paste(shadow_elem, (x+4, y+6), shadow_elem)
-    shadow = shadow.filter(ImageFilter.GaussianBlur(5))
-    base.paste(shadow, (0, 0), shadow)
+def sombra(base: Image.Image, elem: Image.Image, x: int, y: int, blur=5, opacidade=100):
+    sh = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    mask = elem.split()[3] if elem.mode == "RGBA" else None
+    sombra_elem = Image.new("RGBA", elem.size, (0, 0, 0, opacidade))
+    if mask:
+        sombra_elem.putalpha(mask)
+    sh.paste(sombra_elem, (x + 4, y + 7), sombra_elem)
+    sh = sh.filter(ImageFilter.GaussianBlur(blur))
+    base.paste(sh, (0, 0), sh)
     if elem.mode == "RGBA":
         base.paste(elem, (x, y), elem)
     else:
         base.paste(elem, (x, y))
 
 
-def desenhar_fundo(img):
+def txt_sombra(draw, xy, texto, font, fill, anchor="mm"):
+    x, y = xy
+    draw.text((x+1, y+2), texto, fill=(0, 0, 0, 160), font=font, anchor=anchor)
+    draw.text((x, y), texto, fill=fill, font=font, anchor=anchor)
+
+
+# ── Componentes ───────────────────────────────────────────────────────────────
+
+def carregar_carta(valor, naipe):
+    path = os.path.join(CARTAS_DIR, f"{valor}_{naipe}.png")
+    try:
+        return Image.open(path).convert("RGBA").resize((CARTA_W, CARTA_H), Image.LANCZOS)
+    except Exception:
+        img = Image.new("RGBA", (CARTA_W, CARTA_H), (252, 248, 235, 255))
+        d   = ImageDraw.Draw(img)
+        cor = NAIPE_COR.get(naipe, PRETO)
+        sim = NAIPE_SIM.get(naipe, "?")
+        d.rounded_rectangle([2, 2, CARTA_W-3, CARTA_H-3], radius=8,
+                             fill=(252, 248, 235, 255), outline=cor, width=2)
+        d.text((8, 6),   valor, fill=cor, font=carregar_fonte(15))
+        d.text((8, 22),  sim,   fill=cor, font=carregar_fonte(13))
+        d.text((CARTA_W//2, CARTA_H//2), sim,
+               fill=(*cor, 70), font=carregar_fonte(34), anchor="mm")
+        return img
+
+
+def carta_virada():
+    img = Image.new("RGBA", (CARTA_W, CARTA_H), (252, 248, 235, 255))
+    d   = ImageDraw.Draw(img)
+    # Fundo azul escuro estilo casino
+    d.rounded_rectangle([2, 2, CARTA_W-3, CARTA_H-3], radius=8,
+                         fill=(18, 35, 90, 255), outline=(30, 55, 140, 255), width=2)
+    # Losangos decorativos
+    for iy in range(8, CARTA_H - 8, 14):
+        for ix in range(8, CARTA_W - 8, 14):
+            pts = [(ix+7, iy), (ix+14, iy+7), (ix+7, iy+14), (ix, iy+7)]
+            d.polygon(pts, outline=(40, 75, 170, 80))
+    d.text((CARTA_W//2, CARTA_H//2), "?",
+           fill=(255, 255, 255, 140), font=carregar_fonte(30), anchor="mm")
+    return img
+
+
+def avatar_circular(img_bytes: bytes, size: int) -> Image.Image:
+    try:
+        av = Image.open(io.BytesIO(img_bytes)).convert("RGBA").resize((size, size), Image.LANCZOS)
+    except Exception:
+        av = Image.new("RGBA", (size, size), (60, 70, 100, 255))
+    mask = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(mask).ellipse([0, 0, size, size], fill=255)
+    av.putalpha(mask)
+    return av
+
+
+def desenhar_fundo(img: Image.Image):
     draw = ImageDraw.Draw(img)
 
-    # Feltro verde
+    # Base feltro
     draw.rectangle([0, 0, W, H], fill=VERDE_FELTRO)
 
-    # Textura sutil: linhas diagonais
-    for i in range(-H, W, 20):
-        draw.line([(i, 0), (i + H, H)], fill=(*VERDE_ESCURO, 60), width=1)
+    # Textura de fibra (linhas diagonais finas)
+    for i in range(-H, W + H, 18):
+        draw.line([(i, 0), (i + H, H)], fill=(*VERDE_ESCURO, 45), width=1)
+    for i in range(-H, W + H, 18):
+        draw.line([(i + H, 0), (i, H)], fill=(*VERDE_ESCURO, 25), width=1)
 
-    # Mesa oval (área de jogo)
-    draw.ellipse([60, 40, W-60, H-40], outline=VERDE_BORDA, width=4)
+    # Mesa oval principal — borda dupla estilo casino
+    draw.ellipse([50, 30, W - 50, H - 30], outline=(*DOURADO, 60), width=1)
+    draw.ellipse([54, 34, W - 54, H - 34], outline=VERDE_BORDA, width=4)
+    draw.ellipse([58, 38, W - 58, H - 38], outline=(*VERDE_ESCURO, 180), width=2)
 
-    # Linha divisória central (dealer x jogador)
-    draw.line([(80, H//2), (W-80, H//2)], fill=(*VERDE_BORDA, 100), width=1)
+    # Divisória central com texto
+    f_casino = carregar_fonte(16)
+    txt      = "✦  ROGERINHO CASINO  ✦"
+    tw       = draw.textlength(txt, font=f_casino)
+    pad      = 18
+    lx1, lx2 = W // 2 - tw // 2 - pad - 40, W // 2 + tw // 2 + pad + 40
+    cy        = Y_DIVISORIA
+    draw.line([(80, cy), (lx1, cy)],  fill=(*DOURADO, 55), width=1)
+    draw.line([(lx2, cy), (W-80, cy)], fill=(*DOURADO, 55), width=1)
+    txt_sombra(draw, (W // 2, cy), txt, f_casino, (*DOURADO, 70))
 
-    # Texto do cassino centralizado
-    f = carregar_fonte(18)
-    draw.text((W//2, H//2 - 1), "✦  ROGERINHO CASINO  ✦",
-              fill=(*DOURADO, 60), font=f, anchor="mm")
+    # Marcadores de slots nas bordas (decorativos)
+    for bx in [120, W // 2, W - 120]:
+        draw.ellipse([bx-4, 32, bx+4, 40], fill=(*DOURADO, 40))
+        draw.ellipse([bx-4, H-40, bx+4, H-32], fill=(*DOURADO, 40))
 
 
-def cole_rogerinho(img):
-    """Carrega o PNG do Rogerinho dealer e cola no topo da mesa."""
+def cole_rogerinho(img: Image.Image):
     path = os.path.join(IMG_DIR, "rogerinho_dealer.png")
     try:
         roger = Image.open(path).convert("RGBA")
-        # Redimensiona proporcionalmente para altura 130px
-        rh = 130
-        rw = int(roger.width * rh / roger.height)
+        rh    = 118
+        rw    = int(roger.width * rh / roger.height)
         roger = roger.resize((rw, rh), Image.LANCZOS)
-        x = W // 2 - rw // 2
-        y = 8
-        colar_com_sombra(img, roger, x, y)
+        sombra(img, roger, W // 2 - rw // 2, 6, blur=8, opacidade=80)
     except Exception:
-        # Fallback: círculo com "R"
         d = ImageDraw.Draw(img)
-        d.ellipse([W//2-35, 10, W//2+35, 80], fill=(50, 50, 100, 220), outline=DOURADO, width=2)
-        d.text((W//2, 45), "R", fill=DOURADO, font=carregar_fonte(32), anchor="mm")
+        d.ellipse([W//2 - 32, 8, W//2 + 32, 72], fill=(40, 45, 80, 210), outline=DOURADO, width=2)
+        txt_sombra(d, (W // 2, 40), "R", carregar_fonte(36), DOURADO)
 
+
+def desenhar_hud(img: Image.Image, aposta: int, coins: int):
+    """Painel de aposta elegante no lado esquerdo."""
+    draw = ImageDraw.Draw(img)
+
+    # Fundo com vidro escuro
+    painel = Image.new("RGBA", (HUD_W, HUD_H), (0, 0, 0, 0))
+    pd     = ImageDraw.Draw(painel)
+    pd.rounded_rectangle([0, 0, HUD_W, HUD_H], radius=12, fill=(8, 20, 12, 180))
+    pd.rounded_rectangle([0, 0, HUD_W, HUD_H], radius=12,
+                          outline=(*DOURADO, 80), width=1)
+
+    # Separador interno
+    pd.line([(10, HUD_H // 2), (HUD_W - 10, HUD_H // 2)],
+            fill=(*DOURADO, 40), width=1)
+
+    img.paste(painel, (HUD_X, HUD_Y), painel)
+    draw = ImageDraw.Draw(img)
+
+    f_label = carregar_fonte(13)
+    f_valor = carregar_fonte(24)
+    f_saldo = carregar_fonte(18)
+
+    # Aposta
+    txt_sombra(draw, (HUD_X + HUD_W // 2, HUD_Y + 14),
+               "APOSTA", f_label, CINZA_ESCURO)
+    txt_sombra(draw, (HUD_X + HUD_W // 2, HUD_Y + 36),
+               f"{aposta:,}".replace(",", "."), f_valor, DOURADO_VIV)
+
+    # Saldo
+    txt_sombra(draw, (HUD_X + HUD_W // 2, HUD_Y + HUD_H // 2 + 14),
+               "SALDO", f_label, CINZA_ESCURO)
+    txt_sombra(draw, (HUD_X + HUD_W // 2, HUD_Y + HUD_H // 2 + 34),
+               f"{coins:,}".replace(",", "."), f_saldo, CINZA_CLARO)
+
+
+def desenhar_badge_total(draw, cx, y, total, visivel=True):
+    """Badge circular com o total de pontos."""
+    f  = carregar_fonte(20)
+    txt = str(total) if visivel else "?"
+    cor = DOURADO_VIV if visivel else CINZA_CLARO
+    # Fundo do badge
+    draw.ellipse([cx - 18, y - 14, cx + 18, y + 14],
+                 fill=(0, 0, 0, 160), outline=(*cor, 120), width=1)
+    txt_sombra(draw, (cx, y), txt, f, cor)
+
+
+def desenhar_banner_resultado(img: Image.Image, resultado: str):
+    configs = {
+        "vitoria":   ("VOCÊ GANHOU!",  (20, 160,  40), BRANCO),
+        "derrota":   ("VOCÊ PERDEU!",  (160, 20,  20), BRANCO),
+        "empate":    ("EMPATE!",       (160, 130,  20), BRANCO),
+        "blackjack": ("BLACKJACK! ✦", (180, 145,  20), PRETO),
+        "bust":      ("PASSOU DE 21!", (160, 20,  20), BRANCO),
+    }
+    txt, bg, fg = configs.get(resultado, ("FIM DE JOGO", (60, 60, 60), BRANCO))
+
+    bw, bh = 360, 58
+    bx     = W // 2 - bw // 2
+    by     = Y_DIVISORIA - bh // 2
+
+    # Overlay com blur
+    overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    od      = ImageDraw.Draw(overlay)
+    od.rounded_rectangle([bx - 4, by - 4, bx + bw + 4, by + bh + 4],
+                          radius=18, fill=(0, 0, 0, 100))
+    overlay = overlay.filter(ImageFilter.GaussianBlur(6))
+    img.paste(overlay, (0, 0), overlay)
+
+    banner = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    bd     = ImageDraw.Draw(banner)
+    bd.rounded_rectangle([bx, by, bx + bw, by + bh], radius=14,
+                          fill=(*bg, 235), outline=(*DOURADO, 160), width=2)
+    img.paste(banner, (0, 0), banner)
+
+    draw = ImageDraw.Draw(img)
+    txt_sombra(draw, (W // 2, by + bh // 2), txt, carregar_fonte(36), fg)
+
+
+# ── Gerador principal ─────────────────────────────────────────────────────────
 
 async def gerar_mesa(
     jogador_nome: str,
     jogador_avatar: bytes,
-    mao_jogador: list,        # lista de (valor, naipe)
-    mao_dealer: list,         # lista de (valor, naipe)
+    mao_jogador: list,
+    mao_dealer: list,
     total_jogador: int,
     total_dealer: int,
     aposta: int,
     coins_jogador: int,
-    mostrar_dealer: bool = False,  # False = segunda carta virada
-    resultado: str = None,         # None | "vitoria" | "derrota" | "empate" | "blackjack"
+    mostrar_dealer: bool = False,
+    resultado: str = None,
 ) -> io.BytesIO:
 
     img  = Image.new("RGBA", (W, H), VERDE_FELTRO)
-    draw = ImageDraw.Draw(img)
 
     # 1. Fundo
     desenhar_fundo(img)
-    draw = ImageDraw.Draw(img)
 
     # 2. Rogerinho dealer
     cole_rogerinho(img)
+
     draw = ImageDraw.Draw(img)
 
-    # ── Cartas do dealer (topo) ──────────────────────────────────────────────
-    n_dealer    = len(mao_dealer)
-    total_w_d   = n_dealer * CARTA_W + (n_dealer - 1) * 12
-    start_x_d   = W // 2 - total_w_d // 2
-    y_dealer    = 150
+    # ── Cartas dealer ─────────────────────────────────────────────────────────
+    n_d     = len(mao_dealer)
+    gap     = 10
+    total_w = n_d * CARTA_W + (n_d - 1) * gap
+    sx_d    = W // 2 - total_w // 2
 
     for i, (val, nai) in enumerate(mao_dealer):
-        cx = start_x_d + i * (CARTA_W + 12)
-        # Segunda carta virada se ainda jogando
-        if i == 1 and not mostrar_dealer:
-            carta_img = carta_virada()
-        else:
-            carta_img = carregar_carta(val, nai)
-        colar_com_sombra(img, carta_img, cx, y_dealer)
+        cx = sx_d + i * (CARTA_W + gap)
+        carta_img = carta_virada() if (i == 1 and not mostrar_dealer) else carregar_carta(val, nai)
+        sombra(img, carta_img, cx, Y_DEALER_CARTAS)
 
-    # Total dealer
     draw = ImageDraw.Draw(img)
-    total_d_txt = f"{total_dealer}" if mostrar_dealer else "?"
-    draw.text((W//2, y_dealer + CARTA_H + 14), total_d_txt,
-              fill=BRANCO, font=carregar_fonte(22), anchor="mm")
+    # Badge total dealer (acima das cartas)
+    desenhar_badge_total(draw, W // 2, Y_DEALER_CARTAS - 20,
+                         total_dealer, visivel=mostrar_dealer)
 
-    # ── Avatar + nome do jogador (baixo) ─────────────────────────────────────
-    AV_SIZE = 52
-    av = avatar_circular(jogador_avatar, AV_SIZE)
-    av_x = W // 2 - AV_SIZE // 2
-    av_y = H - 185
-    colar_com_sombra(img, av, av_x, av_y)
-    draw = ImageDraw.Draw(img)
-
-    # Anel dourado no avatar
-    draw.ellipse([av_x-3, av_y-3, av_x+AV_SIZE+3, av_y+AV_SIZE+3],
-                 outline=DOURADO, width=2)
-
-    nome_limpo = limpar(jogador_nome)[:18]
-    draw.text((W//2, av_y + AV_SIZE + 10), nome_limpo,
-              fill=CINZA_CLARO, font=carregar_fonte(18), anchor="mm")
-
-    # ── Cartas do jogador ─────────────────────────────────────────────────────
-    n_jogador  = len(mao_jogador)
-    total_w_j  = n_jogador * CARTA_W + (n_jogador - 1) * 12
-    start_x_j  = W // 2 - total_w_j // 2
-    y_jogador  = H - 175
+    # ── Cartas jogador ────────────────────────────────────────────────────────
+    n_j     = len(mao_jogador)
+    total_w = n_j * CARTA_W + (n_j - 1) * gap
+    sx_j    = W // 2 - total_w // 2
 
     for i, (val, nai) in enumerate(mao_jogador):
-        cx = start_x_j + i * (CARTA_W + 12)
-        colar_com_sombra(img, carregar_carta(val, nai), cx, y_jogador)
+        cx = sx_j + i * (CARTA_W + gap)
+        sombra(img, carregar_carta(val, nai), cx, Y_JOGADOR_CARTAS)
 
     draw = ImageDraw.Draw(img)
-    draw.text((W//2, y_jogador - 14), str(total_jogador),
-              fill=BRANCO, font=carregar_fonte(22), anchor="mm")
+    # Badge total jogador (abaixo das cartas)
+    y_badge_j = Y_JOGADOR_CARTAS + CARTA_H + 18
+    desenhar_badge_total(draw, W // 2, y_badge_j, total_jogador)
 
-    # ── HUD: aposta e coins (canto esquerdo) ──────────────────────────────────
-    hud_x, hud_y = 18, H // 2 - 40
-    draw.rounded_rectangle([hud_x, hud_y, hud_x+145, hud_y+70],
-                            radius=10, fill=(0,0,0,120))
-    draw.text((hud_x+10, hud_y+8),  "APOSTA",             fill=CINZA_CLARO, font=carregar_fonte(13))
-    draw.text((hud_x+10, hud_y+22), f"🪙 {aposta:,}".replace(",", "."), fill=DOURADO, font=carregar_fonte(20))
-    draw.text((hud_x+10, hud_y+44), "SALDO",              fill=CINZA_CLARO, font=carregar_fonte(13))
-    draw.text((hud_x+10, hud_y+58), f"{coins_jogador:,}".replace(",", "."), fill=BRANCO, font=carregar_fonte(14))
+    # ── Avatar + nome (abaixo do badge, no rodapé) ───────────────────────────
+    av  = avatar_circular(jogador_avatar, AV_SIZE)
+    # Anel dourado ao redor
+    anel = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(anel).ellipse(
+        [W//2 - AV_SIZE//2 - 3, Y_AVATAR - AV_SIZE//2 - 3,
+         W//2 + AV_SIZE//2 + 3, Y_AVATAR + AV_SIZE//2 + 3],
+        outline=DOURADO, width=2
+    )
+    img.paste(anel, (0, 0), anel)
+    sombra(img, av, W//2 - AV_SIZE//2, Y_AVATAR - AV_SIZE//2, blur=4, opacidade=70)
+
+    draw = ImageDraw.Draw(img)
+    nome_limpo = limpar(jogador_nome)[:20]
+    txt_sombra(draw, (W//2 + AV_SIZE//2 + 10, Y_AVATAR),
+               nome_limpo, carregar_fonte(18), CINZA_CLARO, anchor="lm")
+
+    # ── HUD ───────────────────────────────────────────────────────────────────
+    desenhar_hud(img, aposta, coins_jogador)
 
     # ── Banner de resultado ───────────────────────────────────────────────────
     if resultado:
-        configs = {
-            "vitoria":   ("VOCÊ GANHOU!",   (30, 180, 30),  BRANCO),
-            "derrota":   ("VOCÊ PERDEU!",   (180, 30, 30),  BRANCO),
-            "empate":    ("EMPATE!",         (180, 140, 30), BRANCO),
-            "blackjack": ("BLACKJACK! 🎉",  (212, 175, 55), PRETO),
-            "bust":      ("ESTOUROU! 💥​",  (180, 30, 30),  BRANCO),
-        }
-        txt, bg, fg = configs.get(resultado, ("FIM DE JOGO", (80,80,80), BRANCO))
-        bw, bh = 320, 54
-        bx, by = W // 2 - bw // 2, H // 2 - bh // 2
-        overlay = Image.new("RGBA", img.size, (0,0,0,0))
-        ImageDraw.Draw(overlay).rounded_rectangle(
-            [bx, by, bx+bw, by+bh], radius=14, fill=(*bg, 230)
-        )
-        overlay = overlay.filter(ImageFilter.GaussianBlur(1))
-        img = Image.alpha_composite(img, overlay)
-        draw = ImageDraw.Draw(img)
-        draw.text((W//2, H//2), txt, fill=fg, font=carregar_fonte(34), anchor="mm")
+        desenhar_banner_resultado(img, resultado)
 
-    # ── Rodapé ────────────────────────────────────────────────────────────────
+    # ── Rodapé versão ─────────────────────────────────────────────────────────
     draw = ImageDraw.Draw(img)
     from config import VERSAO
-    draw.text((W//2, H-6), f"ROGERINHO {VERSAO}",
-              fill=(*DOURADO, 50), font=carregar_fonte(11), anchor="mb")
+    txt_sombra(draw, (W//2, H - 6), f"ROGERINHO {VERSAO}",
+               carregar_fonte(10), (*DOURADO, 45), anchor="mb")
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")

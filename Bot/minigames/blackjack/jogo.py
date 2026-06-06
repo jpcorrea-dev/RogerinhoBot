@@ -178,6 +178,9 @@ class BlackjackView(discord.ui.View):
 
     async def _renderizar(self, interaction: discord.Interaction,
                            mostrar_dealer=False, resultado=None):
+        # Defer imediato para evitar timeout de 3s do Discord
+        await interaction.response.defer()
+
         p   = self.partida
         buf = await gerar_mesa(
             jogador_nome    = p.nome,
@@ -193,10 +196,10 @@ class BlackjackView(discord.ui.View):
         )
         file = discord.File(fp=buf, filename="blackjack.png")
         self._atualizar_botoes()
-        await interaction.response.edit_message(
-            content   = "",
-            attachments = [file],
-            view      = self if not p.encerrada else None,
+        await interaction.edit_original_response(
+            content      = "",
+            attachments  = [file],
+            view         = self if not p.encerrada else None,
         )
 
     async def _encerrar(self, interaction: discord.Interaction):
@@ -250,10 +253,11 @@ class BlackjackView(discord.ui.View):
 
     async def sair(self, interaction: discord.Interaction):
         if not await self._checar_dono(interaction): return
+        await interaction.response.defer()
         p = self.partida
         p.encerrada = True
         partidas_ativas.pop(p.user_id, None)
-        await interaction.response.edit_message(
+        await interaction.edit_original_response(
             content     = "👋 Você saiu da mesa. Até a próxima!",
             attachments = [],
             view        = None,
