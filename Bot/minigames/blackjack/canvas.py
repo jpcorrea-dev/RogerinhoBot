@@ -143,35 +143,48 @@ def avatar_circular(img_bytes: bytes, size: int) -> Image.Image:
 def desenhar_fundo(img: Image.Image):
     draw = ImageDraw.Draw(img)
 
-    # Base feltro
+    # Base feltro sólido
     draw.rectangle([0, 0, W, H], fill=VERDE_FELTRO)
 
-    # Textura de fibra (linhas diagonais finas)
-    for i in range(-H, W + H, 18):
-        draw.line([(i, 0), (i + H, H)], fill=(*VERDE_ESCURO, 45), width=1)
-    for i in range(-H, W + H, 18):
-        draw.line([(i + H, 0), (i, H)], fill=(*VERDE_ESCURO, 25), width=1)
+    # Textura feltro: pontos mínimos espaçados (não linhas)
+    for y in range(0, H, 6):
+        for x in range(0, W, 6):
+            if (x + y) % 12 == 0:
+                draw.point((x, y), fill=(*VERDE_ESCURO, 55))
 
-    # Mesa oval principal — borda dupla estilo casino
-    draw.ellipse([50, 30, W - 50, H - 30], outline=(*DOURADO, 60), width=1)
+    # Vinheta: bordas levemente escuras
+    for raio, alpha in [(30, 40), (60, 25), (90, 12)]:
+        overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        od = ImageDraw.Draw(overlay)
+        od.rectangle([0, 0, W, raio],        fill=(0, 0, 0, alpha))
+        od.rectangle([0, H - raio, W, H],    fill=(0, 0, 0, alpha))
+        od.rectangle([0, 0, raio, H],         fill=(0, 0, 0, alpha // 2))
+        od.rectangle([W - raio, 0, W, H],     fill=(0, 0, 0, alpha // 2))
+        img.paste(overlay, (0, 0), overlay)
+
+    draw = ImageDraw.Draw(img)
+
+    # Mesa oval — borda dupla estilo casino
+    draw.ellipse([50, 30, W - 50, H - 30], outline=(*DOURADO, 50), width=1)
     draw.ellipse([54, 34, W - 54, H - 34], outline=VERDE_BORDA, width=4)
-    draw.ellipse([58, 38, W - 58, H - 38], outline=(*VERDE_ESCURO, 180), width=2)
+    draw.ellipse([58, 38, W - 58, H - 38], outline=(*VERDE_ESCURO, 160), width=2)
 
     # Divisória central com texto
     f_casino = carregar_fonte(16)
     txt      = "✦  ROGERINHO CASINO  ✦"
-    tw       = draw.textlength(txt, font=f_casino)
-    pad      = 18
-    lx1, lx2 = W // 2 - tw // 2 - pad - 40, W // 2 + tw // 2 + pad + 40
-    cy        = Y_DIVISORIA
-    draw.line([(80, cy), (lx1, cy)],  fill=(*DOURADO, 55), width=1)
-    draw.line([(lx2, cy), (W-80, cy)], fill=(*DOURADO, 55), width=1)
-    txt_sombra(draw, (W // 2, cy), txt, f_casino, (*DOURADO, 70))
+    tw       = int(draw.textlength(txt, font=f_casino))
+    pad      = 20
+    lx1      = W // 2 - tw // 2 - pad - 40
+    lx2      = W // 2 + tw // 2 + pad + 40
+    cy       = Y_DIVISORIA
+    draw.line([(80, cy), (lx1, cy)],   fill=(*DOURADO, 50), width=1)
+    draw.line([(lx2, cy), (W-80, cy)], fill=(*DOURADO, 50), width=1)
+    txt_sombra(draw, (W // 2, cy), txt, f_casino, (*DOURADO, 65))
 
-    # Marcadores de slots nas bordas (decorativos)
+    # Marcadores decorativos nas bordas
     for bx in [120, W // 2, W - 120]:
-        draw.ellipse([bx-4, 32, bx+4, 40], fill=(*DOURADO, 40))
-        draw.ellipse([bx-4, H-40, bx+4, H-32], fill=(*DOURADO, 40))
+        draw.ellipse([bx-4, 32, bx+4, 40],     fill=(*DOURADO, 35))
+        draw.ellipse([bx-4, H-40, bx+4, H-32], fill=(*DOURADO, 35))
 
 
 def cole_rogerinho(img: Image.Image):

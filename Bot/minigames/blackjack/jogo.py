@@ -105,14 +105,14 @@ class EstadoPartida:
         return "derrota"
 
     def ganho(self, resultado: str) -> int:
-        """Quanto o jogador ganha/perde (líquido)."""
+        """Retorna o valor TOTAL a creditar (já inclui devolução da aposta quando aplicável)."""
         if resultado == "blackjack":
-            return int(self.aposta * 1.5)
+            return self.aposta + int(self.aposta * 1.5)  # aposta + 150%
         if resultado == "vitoria":
-            return self.aposta
+            return self.aposta * 2                        # aposta de volta + lucro
         if resultado == "empate":
-            return 0
-        return -self.aposta
+            return self.aposta                            # só devolve a aposta
+        return 0                                          # derrota: já foi descontada
 
 
 # ── View de botões ────────────────────────────────────────────────────────────
@@ -203,13 +203,13 @@ class BlackjackView(discord.ui.View):
         )
 
     async def _encerrar(self, interaction: discord.Interaction):
-        p       = self.partida
+        p   = self.partida
         p.jogar_dealer()
-        res     = p.resultado()
-        ganho   = p.ganho(res)
+        res   = p.resultado()
+        ganho = p.ganho(res)   # valor total a creditar (0 em derrota)
         p.encerrada = True
 
-        # Atualiza carteira
+        # p.coins = saldo após descontar aposta; ganho já inclui devolução
         novo_saldo = p.coins + ganho
         await database.db_update(
             "carteira_global",
@@ -218,9 +218,7 @@ class BlackjackView(discord.ui.View):
         )
         p.coins = max(0, novo_saldo)
 
-        # Remove da lista de partidas ativas
         partidas_ativas.pop(p.user_id, None)
-
         await self._renderizar(interaction, mostrar_dealer=True, resultado=res)
         self.stop()
 
@@ -311,6 +309,9 @@ def registrar(bot):
             )
             return
 
+        # Defer antes das operações lentas (avatar + canvas)
+        await interaction.response.defer()
+
         # Desconta a aposta imediatamente
         await database.db_update(
             "carteira_global",
@@ -333,12 +334,12 @@ def registrar(bot):
 
         # Cria partida
         partida = EstadoPartida(
-            user_id     = user_id,
-            guild_id    = guild_id,
-            aposta      = aposta,
-            coins       = saldo_apos_aposta,
-            nome        = nome,
-            avatar_bytes= av_bytes,
+            user_id      = user_id,
+            guild_id     = guild_id,
+            aposta       = aposta,
+            coins        = saldo_apos_aposta,
+            nome         = nome,
+            avatar_bytes = av_bytes,
         )
         partidas_ativas[user_id] = partida
 
@@ -347,7 +348,7 @@ def registrar(bot):
             partida.jogar_dealer()
             res   = partida.resultado()
             ganho = partida.ganho(res)
-            novo  = saldo_apos_aposta + ganho + aposta  # devolve aposta + ganho
+            novo  = saldo_apos_aposta + ganho
             await database.db_update(
                 "carteira_global",
                 {"user_id": user_id},
@@ -369,7 +370,7 @@ def registrar(bot):
                 mostrar_dealer = True,
                 resultado      = res,
             )
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 file=discord.File(fp=buf, filename="blackjack.png")
             )
             return
@@ -388,7 +389,7 @@ def registrar(bot):
             resultado      = None,
         )
         view = BlackjackView(partida)
-        await interaction.response.send_message(
+        await interaction.followup.send(
             file=discord.File(fp=buf, filename="blackjack.png"),
             view=view,
         )
