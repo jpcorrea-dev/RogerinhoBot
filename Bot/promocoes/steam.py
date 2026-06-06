@@ -154,7 +154,14 @@ def registrar_tasks(bot):
                 if not rows:
                     for cid in canais_ids:
                         canal = bot.get_channel(cid)
-                        if canal: await enviar_card_jogo(canal, jogo, guild_id, cargo_id=cargo_id)
+                        if not canal:
+                            continue
+                        try:
+                            await enviar_card_jogo(canal, jogo, guild_id, cargo_id=cargo_id)
+                        except discord.Forbidden:
+                            print(f"⚠️ Steam: sem permissão no canal {cid} (guild {guild_id}) — configure permissões do bot.")
+                        except Exception as e:
+                            print(f"❌ Steam: erro ao enviar card no canal {cid}: {e}")
                     await database.db_insert("promos", {
                         "id_jogo": id_jogo_str, "guild_id": guild_id,
                         "preco_visto": float(preco_novo_centavos), "nome_jogo": nome_jogo
@@ -164,20 +171,34 @@ def registrar_tasks(bot):
                     if preco_novo_centavos < preco_antigo:
                         for cid in canais_ids:
                             canal = bot.get_channel(cid)
-                            if canal: await enviar_card_jogo(canal, jogo, guild_id, cargo_id=cargo_id)
+                            if not canal:
+                                continue
+                            try:
+                                await enviar_card_jogo(canal, jogo, guild_id, cargo_id=cargo_id)
+                            except discord.Forbidden:
+                                print(f"⚠️ Steam: sem permissão no canal {cid} (guild {guild_id}) — configure permissões do bot.")
+                            except Exception as e:
+                                print(f"❌ Steam: erro ao enviar card no canal {cid}: {e}")
                         await database.db_update("promos",
                             {"id_jogo": id_jogo_str, "guild_id": guild_id},
                             {"preco_visto": float(preco_novo_centavos)})
                     elif preco_novo_centavos > preco_antigo:
-                        embed_fim = discord.Embed(
-                            title=await t(guild_id,"promo_fim_titulo"),
-                            description=(await t(guild_id,"promo_fim_desc")).format(
-                                nome=nome_jogo, p_ant=f"{preco_antigo/100:.2f}",
-                                p_novo=f"{preco_novo_centavos/100:.2f}"),
-                            color=0xFF0000)
                         for cid in canais_ids:
                             canal = bot.get_channel(cid)
-                            if canal: await canal.send(embed=embed_fim)
+                            if not canal:
+                                continue
+                            try:
+                                embed_fim = discord.Embed(
+                                    title=await t(guild_id,"promo_fim_titulo"),
+                                    description=(await t(guild_id,"promo_fim_desc")).format(
+                                        nome=nome_jogo, p_ant=f"{preco_antigo/100:.2f}",
+                                        p_novo=f"{preco_novo_centavos/100:.2f}"),
+                                    color=0xFF0000)
+                                await canal.send(embed=embed_fim)
+                            except discord.Forbidden:
+                                print(f"⚠️ Steam: sem permissão no canal {cid} (guild {guild_id}) — configure permissões do bot.")
+                            except Exception as e:
+                                print(f"❌ Steam: erro ao enviar fim de promo no canal {cid}: {e}")
                         await database.db_update("promos",
                             {"id_jogo": id_jogo_str, "guild_id": guild_id},
                             {"preco_visto": float(preco_novo_centavos)})

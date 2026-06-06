@@ -65,12 +65,16 @@ def registrar_tasks(bot):
                 
                 for cid in canais_ids:
                     canal = bot.get_channel(cid)
-                    if canal:
-                        try:
-                            mencao = f"<@&{cargo_id}>" if cargo_id else None
-                            await canal.send(content=mencao, embed=embed, view=view)
-                            await asyncio.sleep(1)
-                        except Exception: continue
+                    if not canal:
+                        continue
+                    try:
+                        mencao = f"<@&{cargo_id}>" if cargo_id else None
+                        await canal.send(content=mencao, embed=embed, view=view)
+                        await asyncio.sleep(1)
+                    except discord.Forbidden:
+                        print(f"⚠️ Epic: sem permissão no canal {cid} (guild {guild_id}) — configure permissões do bot.")
+                    except Exception as e:
+                        print(f"❌ Epic: erro ao enviar no canal {cid}: {e}")
                 
                 await database.db_insert("promos", {
                     "id_jogo": id_jogo_str, "guild_id": guild_id,

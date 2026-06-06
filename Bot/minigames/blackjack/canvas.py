@@ -1,16 +1,3 @@
-"""
-canvas.py — Mesa de Blackjack do Rogerinho  (v2 — layout corrigido)
-
-Layout vertical:
-  [Rogerinho dealer]          ← topo, centralizado
-  [cartas dealer]             ← zona dealer
-  ──── ROGERINHO CASINO ────  ← divisória central
-  [cartas jogador]            ← zona jogador
-  [avatar  nome]              ← rodapé da zona jogador
-
-HUD de aposta: painel lateral esquerdo elegante
-"""
-
 import io
 import os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -67,9 +54,37 @@ def carregar_fonte(tamanho):
         return ImageFont.load_default()
 
 
-def limpar(texto):
+def carregar_fonte_unicode(tamanho):
+    """Fonte com suporte a ♣♠♥♦ e caracteres especiais."""
+    for nome in ["DejaVuSans-Bold.ttf", "DejaVuSans.ttf"]:
+        caminho_local = os.path.join(BASE_DIR, "fontes", nome)
+        if os.path.exists(caminho_local):
+            try:
+                return ImageFont.truetype(caminho_local, tamanho)
+            except Exception:
+                pass
+    for caminho in [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ]:
+        try:
+            return ImageFont.truetype(caminho, tamanho)
+        except Exception:
+            pass
+    return ImageFont.load_default()
+
+
+def limpar_nome(texto):
+    """Remove apenas emojis coloridos — mantém letras, acentos e símbolos de texto."""
     return "".join(c for c in str(texto)
-                   if ord(c) < 65536 and not (0x1F300 <= ord(c) <= 0x1FBFF))
+                   if not (0x1F300 <= ord(c) <= 0x1FBFF)
+                   and not (0x2600  <= ord(c) <= 0x27BF)
+                   and not (0xFE00  <= ord(c) <= 0xFE0F)
+                   and ord(c) < 65536)
+
+
+def limpar(texto):
+    return limpar_nome(texto)
 
 
 def sombra(base: Image.Image, elem: Image.Image, x: int, y: int, blur=5, opacidade=100):
@@ -104,12 +119,15 @@ def carregar_carta(valor, naipe):
         d   = ImageDraw.Draw(img)
         cor = NAIPE_COR.get(naipe, PRETO)
         sim = NAIPE_SIM.get(naipe, "?")
+        f_val  = carregar_fonte(15)
+        f_naipe_sm = carregar_fonte_unicode(13)
+        f_naipe_lg = carregar_fonte_unicode(34)
         d.rounded_rectangle([2, 2, CARTA_W-3, CARTA_H-3], radius=8,
                              fill=(252, 248, 235, 255), outline=cor, width=2)
-        d.text((8, 6),   valor, fill=cor, font=carregar_fonte(15))
-        d.text((8, 22),  sim,   fill=cor, font=carregar_fonte(13))
+        d.text((8, 6),   valor, fill=cor, font=f_val)
+        d.text((8, 22),  sim,   fill=cor, font=f_naipe_sm)
         d.text((CARTA_W//2, CARTA_H//2), sim,
-               fill=(*cor, 70), font=carregar_fonte(34), anchor="mm")
+               fill=(*cor, 70), font=f_naipe_lg, anchor="mm")
         return img
 
 

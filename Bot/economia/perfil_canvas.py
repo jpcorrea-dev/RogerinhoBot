@@ -31,6 +31,26 @@ def carregar_fonte(tamanho, negrito=False):
     except Exception:
         return ImageFont.load_default()
 
+
+def carregar_fonte_nome(tamanho):
+    """Fonte com suporte a caracteres especiais para nomes de usuário."""
+    for nome in ["DejaVuSans-Bold.ttf", "DejaVuSans.ttf"]:
+        caminho = os.path.join(BASE_DIR, "fontes", nome)
+        if os.path.exists(caminho):
+            try:
+                return ImageFont.truetype(caminho, tamanho)
+            except Exception:
+                pass
+    for caminho in [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ]:
+        try:
+            return ImageFont.truetype(caminho, tamanho)
+        except Exception:
+            pass
+    return carregar_fonte(tamanho)
+
 def limpar_texto(texto: str) -> str:
     return ''.join(
         c for c in texto
@@ -158,7 +178,7 @@ async def gerar_perfil_canvas(
     draw = ImageDraw.Draw(img)
 
     # ── Pré-carrega ícones dos cards (36x36, RGBA) ────────────────────────────
-    ICON_SIZE = 100
+    ICON_SIZE = 36
     def carregar_icone(nome):
         try:
             path = os.path.join(BASE_DIR, "img", "perfil", nome)
@@ -176,7 +196,7 @@ async def gerar_perfil_canvas(
     desenhar_fundo_premium(img)
 
     # Fontes
-    f_nome   = carregar_fonte(44)
+    f_nome   = carregar_fonte_nome(38)
     f_titulo = carregar_fonte(24)
     f_label  = carregar_fonte(20)
     f_valor  = carregar_fonte(36)
@@ -217,7 +237,7 @@ async def gerar_perfil_canvas(
         (40 + card_w + gap_x,  start_y + card_h + gap_y, "NÍVEL",    f"{pontos // 100}",                       AZUL_CLARO, icone_level),
     ]
 
-    ICON_SIZE = 60
+    ICON_SIZE = 48
 
     for x, y, label, valor, cor_v, icone in coords_cards:
         criar_painel_glassmorphism(img, x, y, x + card_w, y + card_h, raio=16)

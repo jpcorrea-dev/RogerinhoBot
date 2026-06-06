@@ -30,6 +30,26 @@ def carregar_fonte(tamanho):
         return ImageFont.load_default()
 
 
+def carregar_fonte_nome(tamanho):
+    """Fonte com suporte a caracteres especiais para nomes de usuário."""
+    for nome in ["DejaVuSans-Bold.ttf", "DejaVuSans.ttf"]:
+        caminho = os.path.join(BASE_DIR, "fontes", nome)
+        if os.path.exists(caminho):
+            try:
+                return ImageFont.truetype(caminho, tamanho)
+            except Exception:
+                pass
+    for caminho in [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ]:
+        try:
+            return ImageFont.truetype(caminho, tamanho)
+        except Exception:
+            pass
+    return carregar_fonte(tamanho)
+
+
 def limpar_texto(texto: str) -> str:
     return ''.join(
         c for c in texto
@@ -158,10 +178,10 @@ async def gerar_boas_vindas_canvas(
     draw.line([(240, 50), (240, H - 50)], fill=(*BRANCO, 20), width=1)
 
     # 5. Textos lado direito
-    f_tag    = carregar_fonte(22)   # BEM-VINDO(A) / ATÉ LOGO
-    f_nome   = carregar_fonte(52)   # nome do usuário
-    f_sub    = carregar_fonte(24)   # nome do servidor
-    f_rodape = carregar_fonte(19)   # membro nº X
+    f_tag    = carregar_fonte(22)
+    f_nome   = carregar_fonte_nome(46)  # suporte a caracteres especiais
+    f_sub    = carregar_fonte(24)
+    f_rodape = carregar_fonte(19)
 
     texto_x = 270
     centro_y = H // 2
