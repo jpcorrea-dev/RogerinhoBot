@@ -1,0 +1,390 @@
+"""
+jogo.py — Blackjack do Rogerinho
+Comando: /blackjack aposta:<valor>
+Botões:  Pedir | Parar | Dobrar (só na 1ª jogada) | Sair
+"""
+
+import io
+import random
+import discord
+from discord import app_commands
+from discord.ext import commands
+import database
+from economia.moedas import get_ou_criar_carteira, adicionar_coins
+from minigames.blackjack.canvas import gerar_mesa
+
+# ── Baralho Blackjack ─────────────────────────────────────────────────────────
+# Usa as cartas do truco + 8, 9, 10 se existirem; se não, 8/9/10 têm valor normal
+NAIPES  = ["paus", "copas", "espadas", "ouros"]
+VALORES = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
+
+VALOR_CARTA = {
+    "A": 11, "2": 2, "3": 3, "4": 4, "5": 5,
+    "6": 6,  "7": 7, "8": 8, "9": 9, "10": 10,
+    "J": 10, "Q": 10, "K": 10,
+}
+
+# Partidas ativas: {user_id: EstadoPartida}
+partidas_ativas: dict = {}
+
+
+def criar_baralho():
+    deck = [(v, n) for n in NAIPES for v in VALORES]
+    random.shuffle(deck)
+    return deck
+
+
+def calcular_total(mao: list) -> int:
+    total = 0
+    ases  = 0
+    for val, _ in mao:
+        pts = VALOR_CARTA.get(val, 10)
+        total += pts
+        if val == "A":
+            ases += 1
+    while total > 21 and ases:
+        total -= 10
+        ases  -= 1
+    return total
+
+
+class EstadoPartida:
+    def __init__(self, user_id, guild_id, aposta, coins, nome, avatar_bytes):
+        self.user_id      = user_id
+        self.guild_id     = guild_id
+        self.aposta       = aposta
+        self.coins        = coins       # saldo no início da rodada
+        self.nome         = nome
+        self.avatar_bytes = avatar_bytes
+        self.deck         = criar_baralho()
+        self.mao_jogador  = [self._puxar(), self._puxar()]
+        self.mao_dealer   = [self._puxar(), self._puxar()]
+        self.primeira_jogada = True     # para double down
+        self.encerrada    = False
+        self.dobrou       = False
+
+    def _puxar(self):
+        if not self.deck:
+            self.deck = criar_baralho()
+        return self.deck.pop()
+
+    @property
+    def total_jogador(self):
+        return calcular_total(self.mao_jogador)
+
+    @property
+    def total_dealer(self):
+        return calcular_total(self.mao_dealer)
+
+    def pedir(self):
+        self.mao_jogador.append(self._puxar())
+        self.primeira_jogada = False
+
+    def dobrar(self):
+        self.mao_jogador.append(self._puxar())
+        self.aposta      *= 2
+        self.dobrou       = True
+        self.primeira_jogada = False
+
+    def jogar_dealer(self):
+        """Dealer saca até 17+."""
+        while self.total_dealer < 17:
+            self.mao_dealer.append(self._puxar())
+
+    def resultado(self) -> str:
+        tj = self.total_jogador
+        td = self.total_dealer
+        if tj > 21:
+            return "bust"
+        if tj == 21 and len(self.mao_jogador) == 2:
+            return "blackjack"
+        if td > 21 or tj > td:
+            return "vitoria"
+        if tj == td:
+            return "empate"
+        return "derrota"
+
+    def ganho(self, resultado: str) -> int:
+        """Quanto o jogador ganha/perde (líquido)."""
+        if resultado == "blackjack":
+            return int(self.aposta * 1.5)
+        if resultado == "vitoria":
+            return self.aposta
+        if resultado == "empate":
+            return 0
+        return -self.aposta
+
+
+# ── View de botões ────────────────────────────────────────────────────────────
+
+class BlackjackView(discord.ui.View):
+    def __init__(self, partida: EstadoPartida):
+        super().__init__(timeout=120)
+        self.partida = partida
+        self._atualizar_botoes()
+
+    def _atualizar_botoes(self):
+        self.clear_items()
+        p = self.partida
+
+        btn_pedir = discord.ui.Button(
+            label="🃏 Pedir",
+            style=discord.ButtonStyle.primary,
+            custom_id="bj_pedir",
+            disabled=p.encerrada,
+        )
+        btn_pedir.callback = self.pedir
+        self.add_item(btn_pedir)
+
+        btn_parar = discord.ui.Button(
+            label="✋ Parar",
+            style=discord.ButtonStyle.secondary,
+            custom_id="bj_parar",
+            disabled=p.encerrada,
+        )
+        btn_parar.callback = self.parar
+        self.add_item(btn_parar)
+
+        # Double down: só na primeira jogada e se tiver saldo
+        pode_dobrar = (
+            p.primeira_jogada
+            and not p.encerrada
+            and p.coins >= p.aposta * 2
+        )
+        btn_dobrar = discord.ui.Button(
+            label="⚡ Dobrar",
+            style=discord.ButtonStyle.success,
+            custom_id="bj_dobrar",
+            disabled=not pode_dobrar,
+        )
+        btn_dobrar.callback = self.dobrar
+        self.add_item(btn_dobrar)
+
+        btn_sair = discord.ui.Button(
+            label="🚪 Sair da Mesa",
+            style=discord.ButtonStyle.danger,
+            custom_id="bj_sair",
+        )
+        btn_sair.callback = self.sair
+        self.add_item(btn_sair)
+
+    async def _checar_dono(self, interaction: discord.Interaction) -> bool:
+        if str(interaction.user.id) != self.partida.user_id:
+            await interaction.response.send_message(
+                "❌ Esta mesa não é sua!", ephemeral=True
+            )
+            return False
+        return True
+
+    async def _renderizar(self, interaction: discord.Interaction,
+                           mostrar_dealer=False, resultado=None):
+        p   = self.partida
+        buf = await gerar_mesa(
+            jogador_nome    = p.nome,
+            jogador_avatar  = p.avatar_bytes,
+            mao_jogador     = p.mao_jogador,
+            mao_dealer      = p.mao_dealer,
+            total_jogador   = p.total_jogador,
+            total_dealer    = p.total_dealer,
+            aposta          = p.aposta,
+            coins_jogador   = p.coins,
+            mostrar_dealer  = mostrar_dealer,
+            resultado       = resultado,
+        )
+        file = discord.File(fp=buf, filename="blackjack.png")
+        self._atualizar_botoes()
+        await interaction.response.edit_message(
+            content   = "",
+            attachments = [file],
+            view      = self if not p.encerrada else None,
+        )
+
+    async def _encerrar(self, interaction: discord.Interaction):
+        p       = self.partida
+        p.jogar_dealer()
+        res     = p.resultado()
+        ganho   = p.ganho(res)
+        p.encerrada = True
+
+        # Atualiza carteira
+        novo_saldo = p.coins + ganho
+        await database.db_update(
+            "carteira_global",
+            {"user_id": p.user_id},
+            {"coins": max(0, novo_saldo)},
+        )
+        p.coins = max(0, novo_saldo)
+
+        # Remove da lista de partidas ativas
+        partidas_ativas.pop(p.user_id, None)
+
+        await self._renderizar(interaction, mostrar_dealer=True, resultado=res)
+        self.stop()
+
+    # Botões
+    async def pedir(self, interaction: discord.Interaction):
+        if not await self._checar_dono(interaction): return
+        p = self.partida
+        p.pedir()
+        if p.total_jogador >= 21:
+            await self._encerrar(interaction)
+        else:
+            await self._renderizar(interaction)
+
+    async def parar(self, interaction: discord.Interaction):
+        if not await self._checar_dono(interaction): return
+        await self._encerrar(interaction)
+
+    async def dobrar(self, interaction: discord.Interaction):
+        if not await self._checar_dono(interaction): return
+        p = self.partida
+        p.dobrar()
+        # Cobra a aposta extra imediatamente
+        saldo_atual = p.coins
+        await database.db_update(
+            "carteira_global",
+            {"user_id": p.user_id},
+            {"coins": max(0, saldo_atual - p.aposta // 2)},
+        )
+        await self._encerrar(interaction)
+
+    async def sair(self, interaction: discord.Interaction):
+        if not await self._checar_dono(interaction): return
+        p = self.partida
+        p.encerrada = True
+        partidas_ativas.pop(p.user_id, None)
+        await interaction.response.edit_message(
+            content     = "👋 Você saiu da mesa. Até a próxima!",
+            attachments = [],
+            view        = None,
+        )
+        self.stop()
+
+    async def on_timeout(self):
+        p = self.partida
+        if not p.encerrada:
+            p.encerrada = True
+            partidas_ativas.pop(p.user_id, None)
+
+
+# ── Comando ───────────────────────────────────────────────────────────────────
+
+def registrar(bot):
+
+    @bot.tree.command(
+        name        = "blackjack",
+        description = "🃏 Jogue Blackjack contra o dealer Rogerinho!"
+    )
+    @app_commands.describe(aposta="Quantidade de Roger Coins para apostar")
+    async def blackjack(interaction: discord.Interaction, aposta: int):
+        user_id  = str(interaction.user.id)
+        guild_id = str(interaction.guild_id)
+        nome     = interaction.user.display_name
+
+        # Validações
+        if aposta <= 0:
+            await interaction.response.send_message(
+                "❌ A aposta deve ser maior que zero.", ephemeral=True
+            )
+            return
+
+        if user_id in partidas_ativas:
+            await interaction.response.send_message(
+                "⚠️ Você já tem uma mesa aberta! Termine a partida atual primeiro.",
+                ephemeral=True,
+            )
+            return
+
+        # Verifica saldo
+        carteira = await get_ou_criar_carteira(user_id, nome)
+        coins    = int(carteira.get("coins", 0))
+
+        if coins < aposta:
+            await interaction.response.send_message(
+                f"❌ Você não tem coins suficientes!\n"
+                f"Saldo: **{coins:,}** 🪙 | Aposta: **{aposta:,}** 🪙".replace(",", "."),
+                ephemeral=True,
+            )
+            return
+
+        # Desconta a aposta imediatamente
+        await database.db_update(
+            "carteira_global",
+            {"user_id": user_id},
+            {"coins": coins - aposta},
+        )
+        saldo_apos_aposta = coins - aposta
+
+        # Busca avatar
+        av_url = interaction.user.display_avatar.replace(size=128, format="png").url
+        import aiohttp
+        av_bytes = b""
+        try:
+            async with aiohttp.ClientSession() as s:
+                async with s.get(av_url) as r:
+                    if r.status == 200:
+                        av_bytes = await r.read()
+        except Exception:
+            pass
+
+        # Cria partida
+        partida = EstadoPartida(
+            user_id     = user_id,
+            guild_id    = guild_id,
+            aposta      = aposta,
+            coins       = saldo_apos_aposta,
+            nome        = nome,
+            avatar_bytes= av_bytes,
+        )
+        partidas_ativas[user_id] = partida
+
+        # Blackjack imediato?
+        if partida.total_jogador == 21:
+            partida.jogar_dealer()
+            res   = partida.resultado()
+            ganho = partida.ganho(res)
+            novo  = saldo_apos_aposta + ganho + aposta  # devolve aposta + ganho
+            await database.db_update(
+                "carteira_global",
+                {"user_id": user_id},
+                {"coins": max(0, novo)},
+            )
+            partida.coins = max(0, novo)
+            partida.encerrada = True
+            partidas_ativas.pop(user_id, None)
+
+            buf = await gerar_mesa(
+                jogador_nome   = nome,
+                jogador_avatar = av_bytes,
+                mao_jogador    = partida.mao_jogador,
+                mao_dealer     = partida.mao_dealer,
+                total_jogador  = partida.total_jogador,
+                total_dealer   = partida.total_dealer,
+                aposta         = aposta,
+                coins_jogador  = partida.coins,
+                mostrar_dealer = True,
+                resultado      = res,
+            )
+            await interaction.response.send_message(
+                file=discord.File(fp=buf, filename="blackjack.png")
+            )
+            return
+
+        # Jogo normal
+        buf = await gerar_mesa(
+            jogador_nome   = nome,
+            jogador_avatar = av_bytes,
+            mao_jogador    = partida.mao_jogador,
+            mao_dealer     = partida.mao_dealer,
+            total_jogador  = partida.total_jogador,
+            total_dealer   = partida.total_dealer,
+            aposta         = aposta,
+            coins_jogador  = saldo_apos_aposta,
+            mostrar_dealer = False,
+            resultado      = None,
+        )
+        view = BlackjackView(partida)
+        await interaction.response.send_message(
+            file=discord.File(fp=buf, filename="blackjack.png"),
+            view=view,
+        )

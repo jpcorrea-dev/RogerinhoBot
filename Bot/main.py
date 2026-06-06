@@ -12,6 +12,8 @@ import discord
 from discord.ext import commands, tasks
 from discord import app_commands
 
+from minigames.blackjack import registrar as reg_blackjack
+
 import database
 from i18n import t, TEXTOS
 from config import BASE_DIR
@@ -66,6 +68,7 @@ ev_servidor.registrar(bot)
 cmd_gartic.registrar(bot)
 cmd_skin.registrar(bot)
 registrar_termo(bot)
+reg_blackjack(bot)
 
 # ── Task: limpar partidas antigas ─────────────────────────────────────────────
 @tasks.loop(hours=6)
