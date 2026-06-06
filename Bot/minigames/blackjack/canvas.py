@@ -270,7 +270,7 @@ def desenhar_banner_resultado(img: Image.Image, resultado: str):
         "vitoria":   ("VOCÊ GANHOU!",  (20, 160,  40), BRANCO),
         "derrota":   ("VOCÊ PERDEU!",  (160, 20,  20), BRANCO),
         "empate":    ("EMPATE!",       (160, 130,  20), BRANCO),
-        "blackjack": ("BLACKJACK! ✦", (180, 145,  20), PRETO),
+        "blackjack": ("BLACKJACK!", (180, 145,  20), PRETO),
         "bust":      ("PASSOU DE 21!", (160, 20,  20), BRANCO),
     }
     txt, bg, fg = configs.get(resultado, ("FIM DE JOGO", (60, 60, 60), BRANCO))
