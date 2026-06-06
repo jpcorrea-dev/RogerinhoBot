@@ -1,12 +1,14 @@
 import discord
 from i18n import t
+from economia.premium import verificar_premium
 
 class AjudaView(discord.ui.View):
-    def __init__(self, guild_id, autor):
+    def __init__(self, guild_id, autor, is_premium=False):
         super().__init__(timeout=60)
-        self.guild_id = guild_id
-        self.autor = autor
-        self.add_item(AjudaSelect(guild_id))
+        self.guild_id   = guild_id
+        self.autor      = autor
+        self.is_premium = is_premium
+        self.add_item(AjudaSelect(guild_id, is_premium))
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user != self.autor:
@@ -15,18 +17,21 @@ class AjudaView(discord.ui.View):
         return True
 
 class AjudaSelect(discord.ui.Select):
-    def __init__(self, guild_id):
-        self.guild_id = guild_id
+    def __init__(self, guild_id, is_premium=False):
+        self.guild_id   = guild_id
+        self.is_premium = is_premium
         options = [
-            discord.SelectOption(label="Início", emoji="🏠", value="home"),
+            discord.SelectOption(label="Início",       emoji="🏠", value="home"),
             discord.SelectOption(label="Configuração", emoji="⚙️", value="config"),
-            discord.SelectOption(label="Minigames", emoji="🎮", value="minigames"),
-            discord.SelectOption(label="Truco", emoji="🃏", value="truco"),
-            discord.SelectOption(label="Ranking", emoji="🏆", value="rank"),
-            discord.SelectOption(label="Promoções", emoji="💰", value="promo"),
-            discord.SelectOption(label="Economia", emoji="🪙", value="economia"),
-            discord.SelectOption(label="Premium", emoji="👑", value="premium"),
+            discord.SelectOption(label="Minigames",    emoji="🎮", value="minigames"),
+            discord.SelectOption(label="Truco",        emoji="🃏", value="truco"),
+            discord.SelectOption(label="Ranking",      emoji="🏆", value="rank"),
+            discord.SelectOption(label="Promoções",    emoji="💰", value="promo"),
+            discord.SelectOption(label="Economia",     emoji="🪙", value="economia"),
+            discord.SelectOption(label="Premium",      emoji="👑", value="premium"),
         ]
+        if is_premium:
+            options.insert(-1, discord.SelectOption(label="Comandos Pro", emoji="✨", value="pro"))
         super().__init__(placeholder="Escolha uma categoria...", options=options)
 
     async def callback(self, interaction: discord.Interaction):
@@ -34,46 +39,66 @@ class AjudaSelect(discord.ui.Select):
         embed = discord.Embed(color=COR_PRO)
 
         if self.values[0] == "home":
-            embed.title = await t(self.guild_id, "ajuda_home_titulo")
+            embed.title       = await t(self.guild_id, "ajuda_home_titulo")
             embed.description = await t(self.guild_id, "ajuda_home_desc")
 
         elif self.values[0] == "rank":
-            embed.title = await t(self.guild_id, "ajuda_rank_nome")
+            embed.title       = await t(self.guild_id, "ajuda_rank_nome")
             embed.description = await t(self.guild_id, "ajuda_rank_valor")
 
         elif self.values[0] == "promo":
-            embed.title = await t(self.guild_id, "ajuda_promo_nome")
+            embed.title       = await t(self.guild_id, "ajuda_promo_nome")
             embed.description = await t(self.guild_id, "ajuda_promo_valor")
 
         elif self.values[0] == "economia":
-            embed.title = await t(self.guild_id, "ajuda_economia_nome")
+            embed.title       = await t(self.guild_id, "ajuda_economia_nome")
             embed.description = await t(self.guild_id, "ajuda_economia_valor")
 
         elif self.values[0] == "config":
-            embed.title = await t(self.guild_id, "ajuda_config_nome")
-            embed.description = await t(self.guild_id, "ajuda_config_valor")
+            embed.title       = await t(self.guild_id, "ajuda_config_nome")
+            desc              = await t(self.guild_id, "ajuda_config_valor")
+            # Marca comandos Pro na lista de config
+            nota_pro = "\n\n> 👑 **Comandos marcados com 👑 são exclusivos do Rogerinho Pro.**"
+            embed.description = desc + nota_pro
 
         elif self.values[0] == "minigames":
-            embed.title = await t(self.guild_id, "ajuda_mini_nome")
+            embed.title       = await t(self.guild_id, "ajuda_mini_nome")
             embed.description = await t(self.guild_id, "ajuda_mini_valor")
 
         elif self.values[0] == "truco":
-            embed.title = "🃏 Truco"
+            embed.title       = "🃏 Truco"
             embed.description = await t(self.guild_id, "ajuda_truco_valor")
             embed.add_field(
-                name=await t(self.guild_id, "ajuda_truco_paulista_nome"),
-                value=await t(self.guild_id, "ajuda_truco_paulista_valor"),
+                name  = await t(self.guild_id, "ajuda_truco_paulista_nome"),
+                value = await t(self.guild_id, "ajuda_truco_paulista_valor"),
                 inline=False
             )
             embed.add_field(
-                name=await t(self.guild_id, "ajuda_truco_mineiro_nome"),
-                value=await t(self.guild_id, "ajuda_truco_mineiro_valor"),
+                name  = await t(self.guild_id, "ajuda_truco_mineiro_nome"),
+                value = await t(self.guild_id, "ajuda_truco_mineiro_valor"),
                 inline=False
             )
 
         elif self.values[0] == "premium":
-            embed.title = await t(self.guild_id, "ajuda_premium_nome")
+            embed.title       = await t(self.guild_id, "ajuda_premium_nome")
             embed.description = await t(self.guild_id, "ajuda_premium_valor")
+
+        elif self.values[0] == "pro":
+            embed.title       = "✨ Comandos Exclusivos Pro"
+            embed.color       = 0xA855F7
+            embed.description = (
+                "Seu servidor tem **Rogerinho Pro** ativo! 🎉\n\n"
+                "**⚙️ Configuração**\n"
+                "`/config-gartic ativar` — Ativa pontuação do Gartic\n"
+                "`/config-gartic desativar` — Desativa pontuação\n"
+                "`/config-gartic canal` — Define canal monitorado\n"
+                "`/skin-loja` — Muda o tema visual da loja\n"
+                "`r!set-pts @user` — Ajusta pontos manualmente\n"
+                "`r!resetar` — Reseta o ranking do servidor\n\n"
+                "**📊 Dashboard**\n"
+                "Acesse o painel em [rogerinho-bot.vercel.app](https://rogerinho-bot.vercel.app) "
+                "para gerenciar tudo visualmente!"
+            )
 
         embed.set_footer(text=f"Solicitado por {self.view.autor.name}", icon_url=self.view.autor.display_avatar.url)
         await interaction.response.edit_message(embed=embed)
@@ -81,14 +106,15 @@ class AjudaSelect(discord.ui.Select):
 def registrar(bot):
     @bot.command(name="ajuda")
     async def ajuda(ctx):
-        guild_id = str(ctx.guild.id)
-        
+        guild_id   = str(ctx.guild.id)
+        is_premium = await verificar_premium(guild_id)
+
         embed = discord.Embed(
-            title=await t(guild_id, "ajuda_home_titulo"),
-            description=await t(guild_id, "ajuda_home_desc"),
-            color=0xF59E0B
+            title       = await t(guild_id, "ajuda_home_titulo"),
+            description = await t(guild_id, "ajuda_home_desc"),
+            color       = 0xF59E0B
         )
         embed.set_footer(text=f"Solicitado por {ctx.author.name}", icon_url=ctx.author.display_avatar.url)
-        
-        view = AjudaView(guild_id, ctx.author)
+
+        view = AjudaView(guild_id, ctx.author, is_premium=is_premium)
         await ctx.send(embed=embed, view=view)

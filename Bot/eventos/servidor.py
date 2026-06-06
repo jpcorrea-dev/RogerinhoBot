@@ -97,10 +97,20 @@ def registrar(bot):
                 total_membros = guild.member_count,
                 entrada       = True,
             )
+
+            # Mensagem customizada com variáveis
+            msg_template = config.get("msg_boasvindas") or "👋 Bem-vindo(a) {mention}!"
+            msg = msg_template \
+                .replace("{mention}", member.mention) \
+                .replace("{nome}",    member.display_name) \
+                .replace("{servidor}", guild.name) \
+                .replace("{membros}", str(guild.member_count))
+
             await canal.send(
-                content = f"👋 Bem-vindo(a) {member.mention}!",
+                content = msg,
                 file    = discord.File(fp=buf, filename="boas_vindas.png")
             )
+            print(f"[JOIN] Boas-vindas enviado para {member.display_name} em {guild.name}")
 
         except Exception as e:
             print(f"[JOIN] Erro no on_member_join: {e}")
@@ -138,6 +148,7 @@ def registrar(bot):
                 content = f"👋 **{member.display_name}** saiu do servidor.",
                 file    = discord.File(fp=buf, filename="saida.png")
             )
+            print(f"[LEAVE] Mensagem de saída enviada para {member.display_name} em {guild.name}")
 
         except Exception as e:
             print(f"[LEAVE] Erro no on_member_remove: {e}")
