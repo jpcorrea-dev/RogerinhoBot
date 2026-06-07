@@ -90,15 +90,8 @@ def registrar(bot):
 
             av_url    = member.display_avatar.replace(size=256, format="png").url
             av_bytes  = await _buscar_avatar(av_url)
-            buf       = await gerar_boas_vindas_canvas(
-                nome          = member.display_name,
-                avatar_bytes  = av_bytes,
-                nome_servidor = guild.name,
-                total_membros = guild.member_count,
-                entrada       = True,
-            )
 
-            # Mensagem customizada com variáveis
+            # Mensagem customizada
             msg_template = config.get("msg_boasvindas") or "👋 Bem-vindo(a) {mention}!"
             msg = msg_template \
                 .replace("{mention}", member.mention) \
@@ -106,10 +99,46 @@ def registrar(bot):
                 .replace("{servidor}", guild.name) \
                 .replace("{membros}", str(guild.member_count))
 
-            await canal.send(
-                content = msg,
-                file    = discord.File(fp=buf, filename="boas_vindas.png")
-            )
+            modo = config.get("modo_boasvindas") or "embed"
+            cor_hex = config.get("cor_embed_boasvindas") or "#5865F2"
+
+            # Converte hex para int (Discord embed color)
+            try:
+                cor_int = int(cor_hex.lstrip("#"), 16)
+            except Exception:
+                cor_int = 0x5865F2
+
+            if modo == "somente_texto":
+                # Só texto, sem canvas
+                await canal.send(content=msg)
+
+            elif modo == "simples":
+                # Texto + canvas como arquivo solto
+                buf = await gerar_boas_vindas_canvas(
+                    nome          = member.display_name,
+                    avatar_bytes  = av_bytes,
+                    nome_servidor = guild.name,
+                    total_membros = guild.member_count,
+                    entrada       = True,
+                )
+                await canal.send(
+                    content = msg,
+                    file    = discord.File(fp=buf, filename="boas_vindas.png")
+                )
+
+            else:
+                # Embed com canvas embutido (padrão)
+                buf = await gerar_boas_vindas_canvas(
+                    nome          = member.display_name,
+                    avatar_bytes  = av_bytes,
+                    nome_servidor = guild.name,
+                    total_membros = guild.member_count,
+                    entrada       = True,
+                )
+                arquivo = discord.File(fp=buf, filename="boas_vindas.png")
+                embed   = discord.Embed(description=msg, color=cor_int)
+                embed.set_image(url="attachment://boas_vindas.png")
+                await canal.send(embed=embed, file=arquivo)
             print(f"[JOIN] Boas-vindas enviado para {member.display_name} em {guild.name}")
 
         except Exception as e:
