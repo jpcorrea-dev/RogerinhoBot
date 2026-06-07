@@ -117,6 +117,8 @@ class EstadoPartida:
 
 # ── View de botões ────────────────────────────────────────────────────────────
 
+# ── View de botões Principal (Mesa do Jogo) ───────────────────────────────────
+
 class BlackjackView(discord.ui.View):
     def __init__(self, partida: EstadoPartida):
         super().__init__(timeout=120)
@@ -231,6 +233,54 @@ class BlackjackView(discord.ui.View):
         )
         self.stop()
 
+    # Botões e Callbacks da Mesa principal
+    async def pedir(self, interaction: discord.Interaction):
+        if not await self._checar_dono(interaction): return
+        p = self.partida
+        p.pedir()
+        if p.total_jogador >= 21:
+            await self._encerrar(interaction)
+        else:
+            await self._renderizar(interaction)
+
+    async def parar(self, interaction: discord.Interaction):
+        if not await self._checar_dono(interaction): return
+        await self._encerrar(interaction)
+
+    async def dobrar(self, interaction: discord.Interaction):
+        if not await self._checar_dono(interaction): return
+        p = self.partida
+        p.dobrar()
+        # Cobra a aposta extra imediatamente
+        saldo_atual = p.coins
+        await database.db_update(
+            "carteira_global",
+            {"user_id": p.user_id},
+            {"coins": max(0, saldo_atual - p.aposta // 2)},
+        )
+        await self._encerrar(interaction)
+
+    async def sair(self, interaction: discord.Interaction):
+        if not await self._checar_dono(interaction): return
+        await interaction.response.defer()
+        p = self.partida
+        p.encerrada = True
+        partidas_ativas.pop(p.user_id, None)
+        await interaction.edit_original_response(
+            content     = "👋 Você saiu da mesa. Até a próxima!",
+            attachments = [],
+            view        = None,
+        )
+        self.stop()
+
+    async def on_timeout(self):
+        p = self.partida
+        if not p.encerrada:
+            p.encerrada = True
+            partidas_ativas.pop(p.user_id, None)
+
+
+# ── View do Botão Fim de Jogo (Jogar Novamente) ────────────────────────────────
 
 class JogarNovamenteView(discord.ui.View):
     def __init__(self, partida_anterior: "EstadoPartida"):
@@ -299,52 +349,6 @@ class JogarNovamenteView(discord.ui.View):
             return
         await interaction.response.edit_message(content="👋 Até a próxima!", view=None)
         self.stop()
-
-    # Botões
-    async def pedir(self, interaction: discord.Interaction):
-        if not await self._checar_dono(interaction): return
-        p = self.partida
-        p.pedir()
-        if p.total_jogador >= 21:
-            await self._encerrar(interaction)
-        else:
-            await self._renderizar(interaction)
-
-    async def parar(self, interaction: discord.Interaction):
-        if not await self._checar_dono(interaction): return
-        await self._encerrar(interaction)
-
-    async def dobrar(self, interaction: discord.Interaction):
-        if not await self._checar_dono(interaction): return
-        p = self.partida
-        p.dobrar()
-        # Cobra a aposta extra imediatamente
-        saldo_atual = p.coins
-        await database.db_update(
-            "carteira_global",
-            {"user_id": p.user_id},
-            {"coins": max(0, saldo_atual - p.aposta // 2)},
-        )
-        await self._encerrar(interaction)
-
-    async def sair(self, interaction: discord.Interaction):
-        if not await self._checar_dono(interaction): return
-        await interaction.response.defer()
-        p = self.partida
-        p.encerrada = True
-        partidas_ativas.pop(p.user_id, None)
-        await interaction.edit_original_response(
-            content     = "👋 Você saiu da mesa. Até a próxima!",
-            attachments = [],
-            view        = None,
-        )
-        self.stop()
-
-    async def on_timeout(self):
-        p = self.partida
-        if not p.encerrada:
-            p.encerrada = True
-            partidas_ativas.pop(p.user_id, None)
 
 
 # ── Comando ───────────────────────────────────────────────────────────────────
