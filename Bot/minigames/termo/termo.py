@@ -98,6 +98,12 @@ def registrar(bot):
             estado["ativa"] = False
             partidas_termo.pop(self.key, None)
             self.stop()
+            
+            try:
+                await interaction.message.edit(view=None)
+            except Exception:
+                pass
+
             await interaction.response.send_message(
                 f"🏳️ {interaction.user.mention} desistiu! A palavra era **{palavra.upper()}**."
             )
@@ -157,6 +163,10 @@ def registrar(bot):
             try:
                 resposta = await bot.wait_for("message", check=check, timeout=120)
             except asyncio.TimeoutError:
+        
+                if key not in partidas_termo:
+                    return
+                
                 await ctx.send(f"⏰ {ctx.author.mention} Tempo esgotado! A palavra era **{palavra.upper()}**.")
                 partidas_termo.pop(key, None)
                 return
@@ -234,7 +244,7 @@ def registrar(bot):
                 )
                 arquivo_final = discord.File(fp=buf_final, filename="termo.png")
                 try:
-                    await estado["message"].edit(attachments=[arquivo_final])
+                    await estado["message"].edit(attachments=[arquivo_final], view=None)
                 except Exception:
                     pass
 
@@ -255,7 +265,7 @@ def registrar(bot):
                 )
                 arquivo_final = discord.File(fp=buf_final, filename="termo.png")
                 try:
-                    await estado["message"].edit(attachments=[arquivo_final])
+                    await estado["message"].edit(attachments=[arquivo_final], view=None)
                 except Exception:
                     pass
 

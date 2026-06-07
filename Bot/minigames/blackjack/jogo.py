@@ -115,8 +115,6 @@ class EstadoPartida:
         return 0                                          # derrota: já foi descontada
 
 
-# ── View de botões ────────────────────────────────────────────────────────────
-
 # ── View de botões Principal (Mesa do Jogo) ───────────────────────────────────
 
 class BlackjackView(discord.ui.View):
@@ -225,12 +223,14 @@ class BlackjackView(discord.ui.View):
 
         # Botão jogar novamente numa nova mensagem
         view_novo = JogarNovamenteView(p)
-        await interaction.followup.send(
+        msg_novo = await interaction.followup.send(
             f"{'🎉' if res in ('vitoria','blackjack') else '💸'} "
             f"Quer jogar novamente com a mesma aposta de **{p.aposta:,}** 🪙?".replace(",", "."),
             view=view_novo,
             ephemeral=False,
+            wait=True # Garante que o objeto da mensagem seja retornado e salvo
         )
+        view_novo.message = msg_novo # Salva a referência para o timeout apagar depois
         self.stop()
 
     # Botões e Callbacks da Mesa principal
@@ -284,8 +284,9 @@ class BlackjackView(discord.ui.View):
 
 class JogarNovamenteView(discord.ui.View):
     def __init__(self, partida_anterior: "EstadoPartida"):
-        super().__init__(timeout=60)
+        super().__init__(timeout=30) # ⏳ Tempo reduzido para 30 segundos
         self.p = partida_anterior
+        self.message = None
 
     @discord.ui.button(label="🔄 Jogar Novamente", style=discord.ButtonStyle.success)
     async def jogar_novamente(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -309,6 +310,12 @@ class JogarNovamenteView(discord.ui.View):
             return
 
         await interaction.response.defer()
+        
+        try:
+            await interaction.message.delete()
+        except Exception:
+            pass
+            
         self.stop()
 
         # Desconta aposta e cria nova partida
@@ -347,8 +354,24 @@ class JogarNovamenteView(discord.ui.View):
         if str(interaction.user.id) != self.p.user_id:
             await interaction.response.send_message("❌ Este botão não é seu!", ephemeral=True)
             return
-        await interaction.response.edit_message(content="👋 Até a próxima!", view=None)
+            
+        await interaction.response.defer()
+        
+        # 🗑️ Tenta deletar a mensagem com os botões ao sair da mesa
+        try:
+            await interaction.message.delete()
+        except Exception:
+            pass
+            
         self.stop()
+
+    async def on_timeout(self):
+    
+        if self.message:
+            try:
+                await self.message.delete()
+            except Exception:
+                pass
 
 
 # ── Comando ───────────────────────────────────────────────────────────────────
@@ -452,9 +475,15 @@ def registrar(bot):
                 mostrar_dealer = True,
                 resultado      = res,
             )
-            await interaction.followup.send(
-                file=discord.File(fp=buf, filename="blackjack.png")
+            
+            view_novo = JogarNovamenteView(partida)
+            msg_novo = await interaction.followup.send(
+                content = f"🎉 Blackjack! Quer jogar novamente com a mesma aposta de **{aposta:,}** 🪙?".replace(",", "."),
+                file=discord.File(fp=buf, filename="blackjack.png"),
+                view=view_novo,
+                wait=True
             )
+            view_novo.message = msg_novo
             return
 
         # Jogo normal
