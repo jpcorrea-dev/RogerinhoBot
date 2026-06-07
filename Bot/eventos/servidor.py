@@ -108,18 +108,19 @@ def registrar(bot):
             except Exception:
                 cor_int = 0x5865F2
 
+            fundo_url = config.get("fundo_boasvindas") or None
+
             if modo == "somente_texto":
-                # Só texto, sem canvas
                 await canal.send(content=msg)
 
             elif modo == "simples":
-                # Texto + canvas como arquivo solto
                 buf = await gerar_boas_vindas_canvas(
                     nome          = member.display_name,
                     avatar_bytes  = av_bytes,
                     nome_servidor = guild.name,
                     total_membros = guild.member_count,
                     entrada       = True,
+                    fundo_url     = fundo_url,
                 )
                 await canal.send(
                     content = msg,
@@ -127,13 +128,13 @@ def registrar(bot):
                 )
 
             else:
-                # Embed com canvas embutido (padrão)
                 buf = await gerar_boas_vindas_canvas(
                     nome          = member.display_name,
                     avatar_bytes  = av_bytes,
                     nome_servidor = guild.name,
                     total_membros = guild.member_count,
                     entrada       = True,
+                    fundo_url     = fundo_url,
                 )
                 arquivo = discord.File(fp=buf, filename="boas_vindas.png")
                 embed   = discord.Embed(description=msg, color=cor_int)

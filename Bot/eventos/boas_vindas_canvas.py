@@ -146,6 +146,39 @@ def texto_sombra(draw, xy, texto, font, fill, anchor="la"):
     draw.text((x, y), texto, fill=fill, font=font, anchor=anchor)
 
 
+async def _baixar_fundo(url: str) -> bytes | None:
+    """Baixa a imagem de fundo via URL. Retorna None se falhar."""
+    if not url:
+        return None
+    try:
+        import aiohttp
+        async with aiohttp.ClientSession() as s:
+            async with s.get(url, timeout=aiohttp.ClientTimeout(total=6)) as r:
+                if r.status == 200:
+                    ct = r.headers.get("Content-Type", "")
+                    if "image" in ct:
+                        return await r.read()
+    except Exception:
+        pass
+    return None
+
+
+def aplicar_fundo_customizado(img: Image.Image, fundo_bytes: bytes) -> Image.Image:
+    """Substitui o fundo padrão pela imagem do usuário com overlay escuro."""
+    try:
+        fundo = Image.open(io.BytesIO(fundo_bytes)).convert("RGBA")
+        fundo = fundo.resize((W, H), Image.LANCZOS)
+
+        # Overlay escuro para manter legibilidade dos textos
+        overlay = Image.new("RGBA", (W, H), (0, 0, 0, 155))
+        fundo   = Image.alpha_composite(fundo, overlay)
+
+        img.paste(fundo, (0, 0))
+        return img
+    except Exception:
+        return img  # fallback para o fundo padrão se algo der errado
+
+
 # ── Gerador principal ─────────────────────────────────────────────────────────
 
 async def gerar_boas_vindas_canvas(
@@ -153,17 +186,21 @@ async def gerar_boas_vindas_canvas(
     avatar_bytes: bytes,
     nome_servidor: str,
     total_membros: int,
-    entrada: bool = True,       # True = boas-vindas / False = saída
+    entrada: bool = True,
+    fundo_url: str = None,
 ) -> io.BytesIO:
 
     cor_acento = AZUL_DISCORD if entrada else VERMELHO_SAIDA
     cor_anel   = AZUL_DISCORD if entrada else VERMELHO_SAIDA
 
     img  = Image.new("RGBA", (W, H), AZUL_ESCURO)
-    draw = ImageDraw.Draw(img)
 
-    # 1. Fundo
-    desenhar_fundo(img, cor_acento)
+    # 1. Fundo — customizado ou padrão
+    fundo_bytes = await _baixar_fundo(fundo_url)
+    if fundo_bytes:
+        img = aplicar_fundo_customizado(img, fundo_bytes)
+    else:
+        desenhar_fundo(img, cor_acento)
 
     # 2. Painel de vidro central (deixa 20px de margem em todos os lados)
     criar_painel_glass(img, 20, 20, W - 20, H - 20, raio=20)
