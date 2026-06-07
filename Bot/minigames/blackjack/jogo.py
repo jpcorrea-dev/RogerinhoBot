@@ -220,6 +220,84 @@ class BlackjackView(discord.ui.View):
 
         partidas_ativas.pop(p.user_id, None)
         await self._renderizar(interaction, mostrar_dealer=True, resultado=res)
+
+        # Botão jogar novamente numa nova mensagem
+        view_novo = JogarNovamenteView(p)
+        await interaction.followup.send(
+            f"{'🎉' if res in ('vitoria','blackjack') else '💸'} "
+            f"Quer jogar novamente com a mesma aposta de **{p.aposta:,}** 🪙?".replace(",", "."),
+            view=view_novo,
+            ephemeral=False,
+        )
+        self.stop()
+
+
+class JogarNovamenteView(discord.ui.View):
+    def __init__(self, partida_anterior: "EstadoPartida"):
+        super().__init__(timeout=60)
+        self.p = partida_anterior
+
+    @discord.ui.button(label="🔄 Jogar Novamente", style=discord.ButtonStyle.success)
+    async def jogar_novamente(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if str(interaction.user.id) != self.p.user_id:
+            await interaction.response.send_message("❌ Este botão não é seu!", ephemeral=True)
+            return
+        if self.p.user_id in partidas_ativas:
+            await interaction.response.send_message("⚠️ Você já tem uma mesa aberta!", ephemeral=True)
+            return
+
+        aposta = self.p.aposta
+        carteira = await get_ou_criar_carteira(self.p.user_id, self.p.nome)
+        coins    = int(carteira.get("coins", 0))
+
+        if coins < aposta:
+            await interaction.response.send_message(
+                f"❌ Saldo insuficiente! Você tem **{coins:,}** 🪙 mas a aposta é **{aposta:,}** 🪙.".replace(",", "."),
+                ephemeral=True,
+            )
+            self.stop()
+            return
+
+        await interaction.response.defer()
+        self.stop()
+
+        # Desconta aposta e cria nova partida
+        await database.db_update("carteira_global", {"user_id": self.p.user_id}, {"coins": coins - aposta})
+
+        nova = EstadoPartida(
+            user_id      = self.p.user_id,
+            guild_id     = self.p.guild_id,
+            aposta       = aposta,
+            coins        = coins - aposta,
+            nome         = self.p.nome,
+            avatar_bytes = self.p.avatar_bytes,
+        )
+        partidas_ativas[self.p.user_id] = nova
+
+        buf = await gerar_mesa(
+            jogador_nome   = nova.nome,
+            jogador_avatar = nova.avatar_bytes,
+            mao_jogador    = nova.mao_jogador,
+            mao_dealer     = nova.mao_dealer,
+            total_jogador  = nova.total_jogador,
+            total_dealer   = nova.total_dealer,
+            aposta         = nova.aposta,
+            coins_jogador  = nova.coins,
+            mostrar_dealer = False,
+            resultado      = None,
+        )
+        view = BlackjackView(nova)
+        await interaction.followup.send(
+            file=discord.File(fp=buf, filename="blackjack.png"),
+            view=view,
+        )
+
+    @discord.ui.button(label="🚪 Sair da Mesa", style=discord.ButtonStyle.secondary)
+    async def sair(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if str(interaction.user.id) != self.p.user_id:
+            await interaction.response.send_message("❌ Este botão não é seu!", ephemeral=True)
+            return
+        await interaction.response.edit_message(content="👋 Até a próxima!", view=None)
         self.stop()
 
     # Botões

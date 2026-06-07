@@ -1,4 +1,5 @@
 import sys
+import asyncio
 import stripe
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -246,9 +247,6 @@ async def iniciar(
     tipo_truco: app_commands.Choice[str] = None,
     formato: app_commands.Choice[str] = None
 ):
-    import asyncio
-    from economia.moedas import adicionar_coins
-    from economia.missoes import verificar_missao_partida
     guild_id = str(interaction.guild_id)
 
     if modo.value == "termo":
@@ -264,40 +262,11 @@ async def iniciar(
         if key in partidas:
             await interaction.response.send_message(await t(guild_id,"jogo_ja_existe"), ephemeral=True)
             return
-
         partidas[key] = {"jogadores": []}
         view  = LobbyView(key, partidas)
         embed = criar_embed_lobby([])
         await interaction.response.send_message(embed=embed, view=view)
-        await asyncio.sleep(30)
-
-        if key not in partidas: return
-        jogadores = partidas[key]["jogadores"]
-
-        if len(jogadores) < 3:
-            await interaction.followup.send(await t(guild_id,"jogadores_insuficientes"))
-            partidas.pop(key, None)
-            return
-
-        await interaction.followup.send((await t(guild_id,"jogo_iniciando")).format(n=len(jogadores)))
-        try:
-            await iniciar_jogo(interaction.channel, jogadores, guild_id)
-            for jogador in jogadores:
-                uid = str(jogador.id)
-                await get_ou_criar_carteira(uid, jogador.display_name)
-
-                rows_c = await database.db_select("carteira_global", {"user_id": uid})
-                if rows_c:
-                    atual_p = int(rows_c[0].get("partidas_jogadas") or 0)
-                    await database.db_update("carteira_global",
-                        {"user_id": uid},
-                        {"partidas_jogadas": atual_p + 1})
-                    print(f"Partida registrada para {jogador.display_name}: {atual_p + 1}")
-
-                await adicionar_coins(uid, 15, jogador.display_name)
-                await verificar_missao_partida(uid, guild_id)
-        finally:
-            partidas.pop(key, None)
+        asyncio.create_task(_rodar_lobby_impostor(interaction, key, guild_id))
 
     # ── Truco ──────────────────────────────────────────────────────────────────
     elif modo.value == "truco":
@@ -307,42 +276,63 @@ async def iniciar(
                 ephemeral=True
             )
             return
-
-        key = (interaction.guild.id, interaction.channel.id)
+        key   = (interaction.guild.id, interaction.channel.id)
         if key in partidas:
             await interaction.response.send_message("❌ Já existe uma partida neste canal!", ephemeral=True)
             return
-
-        tipo  = tipo_truco.value   # 'paulista' ou 'mineiro'
-        fmt   = formato.value      # '1x1' ou '2x2'
+        tipo  = tipo_truco.value
+        fmt   = formato.value
         max_j = 2 if fmt == "1x1" else 4
-
         partidas[key] = {"jogadores": [], "tipo": tipo, "formato": fmt}
         view  = LobbyTrucoView(key, partidas, tipo, fmt)
         embed = criar_embed_lobby_truco([], tipo, fmt)
         await interaction.response.send_message(embed=embed, view=view)
-
-        await asyncio.sleep(60)
-
-        if key not in partidas:
-            return
-
-        jogadores = partidas.pop(key)["jogadores"]
-
-        if len(jogadores) < max_j:
-            await interaction.channel.send(
-                f"❌ Jogadores insuficientes para o Truco {fmt}. "
-                f"Precisava de {max_j}, entrou {len(jogadores)}."
-            )
-            return
-
-        await iniciar_truco(interaction.channel, jogadores, tipo, fmt, guild_id)
+        asyncio.create_task(_rodar_lobby_truco(interaction, key, tipo, fmt, max_j, guild_id))
 
     else:
         await interaction.response.send_message(await t(guild_id, "modo_invalido"))
 
 
-@bot.command(name="ativar_premium")
+async def _rodar_lobby_impostor(interaction, key, guild_id):
+    """Roda o lobby do Impostor em background sem bloquear o event loop."""
+    await asyncio.sleep(30)
+    if key not in partidas:
+        return
+    jogadores = partidas[key]["jogadores"]
+    if len(jogadores) < 3:
+        await interaction.followup.send(await t(guild_id, "jogadores_insuficientes"))
+        partidas.pop(key, None)
+        return
+    await interaction.followup.send((await t(guild_id, "jogo_iniciando")).format(n=len(jogadores)))
+    try:
+        await iniciar_jogo(interaction.channel, jogadores, guild_id)
+        for jogador in jogadores:
+            uid = str(jogador.id)
+            await get_ou_criar_carteira(uid, jogador.display_name)
+            rows_c = await database.db_select("carteira_global", {"user_id": uid})
+            if rows_c:
+                atual_p = int(rows_c[0].get("partidas_jogadas") or 0)
+                await database.db_update("carteira_global",
+                    {"user_id": uid}, {"partidas_jogadas": atual_p + 1})
+            await adicionar_coins(uid, 15, jogador.display_name)
+            from economia.missoes import verificar_missao_partida
+            await verificar_missao_partida(uid, guild_id)
+    finally:
+        partidas.pop(key, None)
+
+async def _rodar_lobby_truco(interaction, key, tipo, fmt, max_j, guild_id):
+    """Roda o lobby do Truco em background sem bloquear o event loop."""
+    await asyncio.sleep(60)
+    if key not in partidas:
+        return
+    jogadores = partidas.pop(key)["jogadores"]
+    if len(jogadores) < max_j:
+        await interaction.channel.send(
+            f"❌ Jogadores insuficientes para o Truco {fmt}. "
+            f"Precisava de {max_j}, entrou {len(jogadores)}."
+        )
+        return
+    await iniciar_truco(interaction.channel, jogadores, tipo, fmt, guild_id)
 @commands.is_owner() 
 async def comando_ativar_premium(ctx, guild_id: str = None, dias: int = 30):
     # Se você não passar um ID, ele usa o ID do servidor atual

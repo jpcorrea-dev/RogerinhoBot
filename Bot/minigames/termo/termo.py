@@ -79,6 +79,29 @@ def avaliar_tentativa(chute: str, palavra: str) -> list:
 
 def registrar(bot):
 
+    class TermoSairView(discord.ui.View):
+        def __init__(self, key, autor):
+            super().__init__(timeout=130)
+            self.key   = key
+            self.autor = autor
+
+        @discord.ui.button(label="🚪 Desistir", style=discord.ButtonStyle.danger)
+        async def desistir(self, interaction: discord.Interaction, button: discord.ui.Button):
+            if interaction.user != self.autor:
+                await interaction.response.send_message("❌ Só quem iniciou pode desistir!", ephemeral=True)
+                return
+            estado = partidas_termo.get(self.key)
+            if not estado or not estado.get("ativa"):
+                await interaction.response.send_message("❌ Nenhuma partida ativa.", ephemeral=True)
+                return
+            palavra = estado["palavra"]
+            estado["ativa"] = False
+            partidas_termo.pop(self.key, None)
+            self.stop()
+            await interaction.response.send_message(
+                f"🏳️ {interaction.user.mention} desistiu! A palavra era **{palavra.upper()}**."
+            )
+
     @bot.command(name="termo")
     async def termo_cmd(ctx, tamanho: int = 5):
         guild_id = str(ctx.guild.id)
@@ -107,14 +130,16 @@ def registrar(bot):
             "ativa":        True,
         }
 
-        # Manda imagem inicial
+        # Manda imagem inicial com botão de desistir
         buf     = gerar_frame([], 0, tamanho,
                               mensagem=f"Adivinhe a palavra de {tamanho} letras! Digite no chat.")
         arquivo = discord.File(fp=buf, filename="termo.png")
+        view    = TermoSairView(key, ctx.author)
         msg     = await ctx.send(
             f"🟩 **TERMO** — {tamanho} letras | {MAX_TENTATIVAS} tentativas\n"
             f"Digite sua primeira palavra, {ctx.author.mention}!",
-            file=arquivo
+            file=arquivo,
+            view=view,
         )
         partidas_termo[key]["message"] = msg
 

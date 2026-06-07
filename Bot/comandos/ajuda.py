@@ -104,17 +104,32 @@ class AjudaSelect(discord.ui.Select):
         await interaction.response.edit_message(embed=embed)
 
 def registrar(bot):
-    @bot.command(name="ajuda")
-    async def ajuda(ctx):
-        guild_id   = str(ctx.guild.id)
-        is_premium = await verificar_premium(guild_id)
-
+    async def _enviar_ajuda(guild_id, autor, send_fn, is_premium=False):
         embed = discord.Embed(
             title       = await t(guild_id, "ajuda_home_titulo"),
             description = await t(guild_id, "ajuda_home_desc"),
             color       = 0xF59E0B
         )
-        embed.set_footer(text=f"Solicitado por {ctx.author.name}", icon_url=ctx.author.display_avatar.url)
+        embed.set_footer(text=f"Solicitado por {autor.name}", icon_url=autor.display_avatar.url)
+        view = AjudaView(guild_id, autor, is_premium=is_premium)
+        await send_fn(embed=embed, view=view)
 
-        view = AjudaView(guild_id, ctx.author, is_premium=is_premium)
-        await ctx.send(embed=embed, view=view)
+    @bot.command(name="ajuda")
+    async def ajuda(ctx):
+        guild_id   = str(ctx.guild.id)
+        is_premium = await verificar_premium(guild_id)
+        await _enviar_ajuda(guild_id, ctx.author, ctx.send, is_premium)
+
+    @bot.tree.command(name="ajuda", description="📖 Veja todos os comandos do Rogerinho")
+    async def ajuda_slash(interaction: discord.Interaction):
+        guild_id   = str(interaction.guild_id)
+        is_premium = await verificar_premium(guild_id)
+        await interaction.response.defer(ephemeral=False)
+        embed = discord.Embed(
+            title       = await t(guild_id, "ajuda_home_titulo"),
+            description = await t(guild_id, "ajuda_home_desc"),
+            color       = 0xF59E0B
+        )
+        embed.set_footer(text=f"Solicitado por {interaction.user.name}", icon_url=interaction.user.display_avatar.url)
+        view = AjudaView(guild_id, interaction.user, is_premium=is_premium)
+        await interaction.followup.send(embed=embed, view=view)
