@@ -140,7 +140,6 @@ def registrar(bot):
                 embed   = discord.Embed(description=msg, color=cor_int)
                 embed.set_image(url="attachment://boas_vindas.png")
                 await canal.send(embed=embed, file=arquivo)
-            print(f"[JOIN] Boas-vindas enviado para {member.display_name} em {guild.name}")
 
         except Exception as e:
             print(f"[JOIN] Erro no on_member_join: {e}")
@@ -178,7 +177,6 @@ def registrar(bot):
                 content = f"👋 **{member.display_name}** saiu do servidor.",
                 file    = discord.File(fp=buf, filename="saida.png")
             )
-            print(f"[LEAVE] Mensagem de saída enviada para {member.display_name} em {guild.name}")
 
         except Exception as e:
             print(f"[LEAVE] Erro no on_member_remove: {e}")

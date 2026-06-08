@@ -41,6 +41,26 @@ class AjudaSelect(discord.ui.Select):
         if self.values[0] == "home":
             embed.title       = await t(self.guild_id, "ajuda_home_titulo")
             embed.description = await t(self.guild_id, "ajuda_home_desc")
+            
+            # Adiciona o avatar do bot no canto superior direito
+            embed.set_thumbnail(url=interaction.client.user.display_avatar.url)
+            
+            # Colunas de links inspiradas na Loritta (image_b1fdea.png)
+            embed.add_field(
+                name="📋 Lista de Comandos", 
+                value="https://rogerinho-bot.vercel.app/#comandos", 
+                inline=True
+            )
+            embed.add_field(
+                name="⚙️ Meu Dashboard", 
+                value="O lugar para configurar seu servidor!\nhttps://rogerinho-bot.vercel.app/dashboard.html", 
+                inline=True
+            )
+            embed.add_field(
+                name="🌐 Site Oficial", 
+                value="Visite a nossa página!\nhttps://rogerinho-bot.vercel.app", 
+                inline=True
+            )
 
         elif self.values[0] == "rank":
             embed.title       = await t(self.guild_id, "ajuda_rank_nome")
@@ -57,7 +77,6 @@ class AjudaSelect(discord.ui.Select):
         elif self.values[0] == "config":
             embed.title       = await t(self.guild_id, "ajuda_config_nome")
             desc              = await t(self.guild_id, "ajuda_config_valor")
-            # Marca comandos Pro na lista de config
             nota_pro = "\n\n> 👑 **Comandos marcados com 👑 são exclusivos do Rogerinho Pro.**"
             embed.description = desc + nota_pro
 
@@ -110,6 +129,26 @@ def registrar(bot):
             description = await t(guild_id, "ajuda_home_desc"),
             color       = 0xF59E0B
         )
+        # Seta o thumbnail inicial com o avatar do bot
+        embed.set_thumbnail(url=bot.user.display_avatar.url)
+        
+        # Grid inicial de links estruturado em colunas
+        embed.add_field(
+            name="📋 Lista de Comandos", 
+            value="https://rogerinho-bot.vercel.app/#comandos", 
+            inline=True
+        )
+        embed.add_field(
+            name="⚙️ Meu Dashboard", 
+            value="O lugar para configurar seu servidor!\nhttps://rogerinho-bot.vercel.app/dashboard.html", 
+            inline=True
+        )
+        embed.add_field(
+            name="🌐 Site Oficial", 
+            value="Visite a nossa página!\nhttps://rogerinho-bot.vercel.app", 
+            inline=True
+        )
+        
         embed.set_footer(text=f"Solicitado por {autor.name}", icon_url=autor.display_avatar.url)
         view = AjudaView(guild_id, autor, is_premium=is_premium)
         await send_fn(embed=embed, view=view)
@@ -125,11 +164,5 @@ def registrar(bot):
         guild_id   = str(interaction.guild_id)
         is_premium = await verificar_premium(guild_id)
         await interaction.response.defer(ephemeral=False)
-        embed = discord.Embed(
-            title       = await t(guild_id, "ajuda_home_titulo"),
-            description = await t(guild_id, "ajuda_home_desc"),
-            color       = 0xF59E0B
-        )
-        embed.set_footer(text=f"Solicitado por {interaction.user.name}", icon_url=interaction.user.display_avatar.url)
-        view = AjudaView(guild_id, interaction.user, is_premium=is_premium)
-        await interaction.followup.send(embed=embed, view=view)
+        # Agora o comando Slash reutiliza a estrutura centralizada sem duplicar código
+        await _enviar_ajuda(guild_id, interaction.user, interaction.followup.send, is_premium)
