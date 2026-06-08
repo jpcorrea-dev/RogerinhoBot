@@ -96,7 +96,7 @@ def criar_painel_glass(bg, x1, y1, x2, y2, raio=16, tint=(255, 255, 255, 10)):
     bg.paste(shadow, (0, 0), shadow)
 
     regiao  = bg.crop((x1, y1, x2, y2))
-    borrada = regiao.filter(ImageFilter.GaussianBlur(10)).convert("RGBA")
+    borrada = regiao.filter(ImageFilter.GaussianBlur(5)).convert("RGBA")
     vidro   = Image.new("RGBA", (x2 - x1, y2 - y1), tint)
     mask    = Image.new("L",    (x2 - x1, y2 - y1), 0)
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, x2 - x1, y2 - y1], radius=raio, fill=255)
@@ -227,7 +227,7 @@ def aplicar_fundo_customizado(img: Image.Image, fundo_bytes: bytes) -> Image.Ima
         fundo = fundo.resize((W, H), Image.LANCZOS)
 
         # Overlay escuro para manter legibilidade dos textos
-        overlay = Image.new("RGBA", (W, H), (0, 0, 0, 155))
+        overlay = Image.new("RGBA", (W, H), (0, 0, 0, 100))
         fundo   = Image.alpha_composite(fundo, overlay)
 
         img.paste(fundo, (0, 0))
