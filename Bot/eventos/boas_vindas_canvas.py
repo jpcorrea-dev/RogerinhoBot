@@ -10,9 +10,10 @@ AZUL_ESCURO   = (10,  12,  28)
 AZUL_DISCORD  = (88, 101, 242)
 VERMELHO_SAIDA= (220,  50,  50)
 BRANCO        = (255, 255, 255)
-CINZA_CLARO   = (220, 225, 240)
+CINZA_CLARO   = (225, 230, 245)
 
-W, H = 800, 300
+
+W, H = 800, 400
 
 
 def carregar_fonte(tamanho):
@@ -29,7 +30,7 @@ def carregar_fonte(tamanho):
 
 
 def carregar_fonte_nome(tamanho):
-    """Fonte com suporte a caracteres especiais para nomes de usuário."""
+    """Fonte robusta com suporte a caracteres especiais e maior impacto visual."""
     for nome in ["DejaVuSans-Bold.ttf", "DejaVuSans.ttf"]:
         caminho = os.path.join(BASE_DIR, "fontes", nome)
         if os.path.exists(caminho):
@@ -59,7 +60,6 @@ def limpar_texto(texto: str) -> str:
 
 
 def desenhar_fundo_padrao(img, cor_acento):
-    """Fundo padrão caso o servidor não tenha um fundo customizado configurado."""
     draw = ImageDraw.Draw(img)
     draw.rectangle([0, 0, W, H], fill=AZUL_ESCURO)
 
@@ -71,20 +71,20 @@ def desenhar_fundo_padrao(img, cor_acento):
     img.paste(glow, (0, 0), glow)
 
 
-def desenhar_avatar(img, avatar_bytes, cx, cy, raio=65, cor_anel=AZUL_DISCORD):
-    """Avatar circular centralizado com anel neon igual ao estilo do Koya."""
+def desenhar_avatar(img, avatar_bytes, cx, cy, raio=80, cor_anel=AZUL_DISCORD):
+    """Avatar maior e imponente com sombra projetada mais profunda."""
     try:
         av = Image.open(io.BytesIO(avatar_bytes)).convert("RGBA").resize((raio * 2, raio * 2))
     except Exception:
         av = Image.new("RGBA", (raio * 2, raio * 2), (40, 40, 80, 255))
 
-    # Sombra sutil projetada por trás do avatar
+    # Sombra do avatar
     shadow = Image.new("RGBA", img.size, (0, 0, 0, 0))
     ImageDraw.Draw(shadow).ellipse(
-        [cx - raio - 6, cy - raio - 4, cx + raio + 6, cy + raio + 12],
-        fill=(0, 0, 0, 120)
+        [cx - raio - 8, cy - raio - 5, cx + raio + 8, cy + raio + 15],
+        fill=(0, 0, 0, 130)
     )
-    shadow = shadow.filter(ImageFilter.GaussianBlur(8))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(10))
     img.paste(shadow, (0, 0), shadow)
 
     # Máscara redonda
@@ -93,9 +93,9 @@ def desenhar_avatar(img, avatar_bytes, cx, cy, raio=65, cor_anel=AZUL_DISCORD):
     av.putalpha(mask)
     img.paste(av, (cx - raio, cy - raio), av)
 
-    # Anel colorido ao redor do avatar
+    # Anel neon externo
     anel = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    esp  = 4
+    esp  = 5
     ImageDraw.Draw(anel).ellipse(
         [cx - raio - esp, cy - raio - esp, cx + raio + esp, cy + raio + esp],
         outline=cor_anel, width=esp
@@ -104,10 +104,9 @@ def desenhar_avatar(img, avatar_bytes, cx, cy, raio=65, cor_anel=AZUL_DISCORD):
 
 
 def texto_sombra(draw, xy, texto, font, fill, anchor="mt"):
-    """Desenha o texto com uma sombra preta para garantir legibilidade no fundo."""
     x, y = xy
-    # Sombra ligeiramente deslocada
-    draw.text((x + 2, y + 2), texto, fill=(0, 0, 0, 200), font=font, anchor=anchor)
+    # Sombra mais nítida para destacar bem em qualquer imagem de fundo
+    draw.text((x + 3, y + 3), texto, fill=(0, 0, 0, 220), font=font, anchor=anchor)
     draw.text((x, y), texto, fill=fill, font=font, anchor=anchor)
 
 
@@ -154,13 +153,12 @@ async def _baixar_fundo(url: str) -> bytes | None:
 
 
 def aplicar_fundo_customizado(img: Image.Image, fundo_bytes: bytes) -> Image.Image:
-    """Aplica o fundo do painel totalmente nítido (sem blur), apenas com overlay super sutil."""
     try:
         fundo = Image.open(io.BytesIO(fundo_bytes)).convert("RGBA")
         fundo = fundo.resize((W, H), Image.LANCZOS)
 
-        # Overlay bem suave (opacidade 45) apenas para destacar os textos brancos
-        overlay = Image.new("RGBA", (W, H), (0, 0, 0, 45))
+        # Overlay suave para dar contraste com as fontes brancas
+        overlay = Image.new("RGBA", (W, H), (0, 0, 0, 40))
         fundo   = Image.alpha_composite(fundo, overlay)
 
         img.paste(fundo, (0, 0))
@@ -169,7 +167,7 @@ def aplicar_fundo_customizado(img: Image.Image, fundo_bytes: bytes) -> Image.Ima
         return img
 
 
-# ── Gerador Principal (Estilo Koya Centralizado) ──────────────────────────────
+# ── Gerador Principal (Estilo Koya Proporcional) ──────────────────────────────
 
 async def gerar_boas_vindas_canvas(
     nome: str,
@@ -185,7 +183,7 @@ async def gerar_boas_vindas_canvas(
 
     img = Image.new("RGBA", (W, H), AZUL_ESCURO)
 
-    # 1. Carrega o fundo (Totalmente limpo e sem desfoque)
+    # 1. Carrega o fundo (Totalmente nítido)
     fundo_bytes = await _baixar_fundo(fundo_url)
     if fundo_bytes:
         img = aplicar_fundo_customizado(img, fundo_bytes)
@@ -193,35 +191,33 @@ async def gerar_boas_vindas_canvas(
         desenhar_fundo_padrao(img, cor_acento)
 
     draw = ImageDraw.Draw(img)
-
-    # 2. Configura posições centralizadas (Eixo X no meio da imagem: W // 2)
     centro_x = W // 2
     
-    # 3. Desenha o Avatar centralizado no topo
-    avatar_y = 95
-    desenhar_avatar(img, avatar_bytes, cx=centro_x, cy=avatar_y, raio=65, cor_anel=cor_anel)
+    # 2. Desenha o Avatar (Aumentado de raio 65 para 80 e posicionado perfeitamente)
+    avatar_y = 125
+    desenhar_avatar(img, avatar_bytes, cx=centro_x, cy=avatar_y, raio=80, cor_anel=cor_anel)
 
-    # 4. Carrega as fontes para o novo formato
-    f_titulo = carregar_fonte(42)       # Para o "WELCOME" / "BEM-VINDO"
-    f_nome   = carregar_fonte_nome(32)  # Para o Nickname do membro
+    # 3. Fontes com tamanho maior e mais "encorpadas" (Bold)
+    f_titulo = carregar_fonte_nome(56)  # Fonte larga e robusta igual ao bot Koya
+    f_nome   = carregar_fonte_nome(36)  # Nickname destacado
 
-    # 5. Define os textos baseados na entrada/saída
     if entrada:
-        texto_titulo = "BEM-VINDO !!" 
+        texto_titulo = "BEM-VINDO !!"
     else:
         texto_titulo = "ATÉ LOGO"
 
-    # 6. Desenha os textos centralizados abaixo do avatar usando anchor="mt" (Middle-Top)
-    # Título ("WELCOME")
-    texto_sombra(draw, (centro_x, 180), texto_titulo, f_titulo, BRANCO, anchor="mt")
-    
-    # Nickname do Usuário
+    # 4. Posicionamento com espaçamento equilibrado e respiro nas bordas
     nome_limpo = limpar_texto(nome)[:25]
-    texto_sombra(draw, (centro_x, 230), nome_limpo, f_nome, CINZA_CLARO, anchor="mt")
+    
+    # Título principal ("WELCOME")
+    texto_sombra(draw, (centro_x, 235), texto_titulo, f_titulo, BRANCO, anchor="mt")
+    
+    # Nickname do membro logo abaixo
+    texto_sombra(draw, (centro_x, 305), nome_limpo, f_nome, CINZA_CLARO, anchor="mt")
 
-    # 7. Borda fina opcional nas extremidades da imagem para acabamento
+    # 5. Acabamento sutil nas bordas
     ImageDraw.Draw(img).rounded_rectangle(
-        [0, 0, W - 1, H - 1], radius=0, outline=(*cor_acento, 30), width=2
+        [0, 0, W - 1, H - 1], radius=0, outline=(*cor_acento, 25), width=2
     )
 
     buf = io.BytesIO()
