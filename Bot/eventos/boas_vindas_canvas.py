@@ -1,5 +1,6 @@
 import io
 import os
+import aiohttp
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -146,20 +147,54 @@ def texto_sombra(draw, xy, texto, font, fill, anchor="la"):
     draw.text((x, y), texto, fill=fill, font=font, anchor=anchor)
 
 
+async def _resolver_url_imgur(url: str, session) -> str:
+    """Tenta extrair a URL direta de imagem de uma URL de álbum do Imgur."""
+    import re
+    # Já é link direto
+    if "i.imgur.com" in url:
+        return url
+    # Álbum: imgur.com/a/XXXXX → tenta pegar a primeira imagem via oEmbed
+    match = re.search(r'imgur\.com/(?:a|gallery)/([A-Za-z0-9]+)', url)
+    if match:
+        album_id = match.group(1)
+        try:
+            async with session.get(
+                f"https://api.imgur.com/3/album/{album_id}/images",
+                headers={"Authorization": "Client-ID 546c25a59c58ad7"},
+                timeout=aiohttp.ClientTimeout(total=5)
+            ) as r:
+                if r.status == 200:
+                    data = await r.json()
+                    imagens = data.get("data", [])
+                    if imagens:
+                        return imagens[0].get("link", url)
+        except Exception:
+            pass
+    return url
+
+
 async def _baixar_fundo(url: str) -> bytes | None:
-    """Baixa a imagem de fundo via URL. Retorna None se falhar."""
+    """Baixa a imagem de fundo via URL, resolvendo álbuns do Imgur."""
     if not url:
         return None
     try:
         import aiohttp
         async with aiohttp.ClientSession() as s:
-            async with s.get(url, timeout=aiohttp.ClientTimeout(total=6)) as r:
+            url_resolvida = await _resolver_url_imgur(url, s)
+            async with s.get(url_resolvida, timeout=aiohttp.ClientTimeout(total=8)) as r:
                 if r.status == 200:
                     ct = r.headers.get("Content-Type", "")
                     if "image" in ct:
                         return await r.read()
-    except Exception:
-        pass
+            # Se falhou com URL resolvida e é diferente da original, tenta original
+            if url_resolvida != url:
+                async with s.get(url, timeout=aiohttp.ClientTimeout(total=6)) as r:
+                    if r.status == 200:
+                        ct = r.headers.get("Content-Type", "")
+                        if "image" in ct:
+                            return await r.read()
+    except Exception as e:
+        print(f"[FUNDO] Erro ao baixar imagem de fundo: {e}")
     return None
 
 
