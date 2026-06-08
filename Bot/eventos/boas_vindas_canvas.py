@@ -150,26 +150,48 @@ def texto_sombra(draw, xy, texto, font, fill, anchor="la"):
 async def _resolver_url_imgur(url: str, session) -> str:
     """Tenta extrair a URL direta de imagem de uma URL de álbum do Imgur."""
     import re
+
     # Já é link direto
     if "i.imgur.com" in url:
         return url
-    # Álbum: imgur.com/a/XXXXX → tenta pegar a primeira imagem via oEmbed
+
+    # Tenta extrair ID de imagem direta de URLs tipo imgur.com/XXXXX
+    match_img = re.search(r'imgur\.com/(?!a/|gallery/)([A-Za-z0-9]+)$', url)
+    if match_img:
+        return f"https://i.imgur.com/{match_img.group(1)}.png"
+
+    # Álbum: imgur.com/a/XXXXX — estratégia 1: API pública
     match = re.search(r'imgur\.com/(?:a|gallery)/([A-Za-z0-9]+)', url)
     if match:
         album_id = match.group(1)
+        # Tenta API pública (sem auth)
+        for client_id in ["546c25a59c58ad7", "9aa5d74a0f41f5c"]:
+            try:
+                async with session.get(
+                    f"https://api.imgur.com/3/album/{album_id}/images",
+                    headers={"Authorization": f"Client-ID {client_id}"},
+                    timeout=aiohttp.ClientTimeout(total=5)
+                ) as r:
+                    if r.status == 200:
+                        data = await r.json()
+                        imagens = data.get("data", [])
+                        if imagens:
+                            return imagens[0].get("link", url)
+            except Exception:
+                pass
+
+        # Estratégia 2: scraping do HTML do álbum
         try:
-            async with session.get(
-                f"https://api.imgur.com/3/album/{album_id}/images",
-                headers={"Authorization": "Client-ID 546c25a59c58ad7"},
-                timeout=aiohttp.ClientTimeout(total=5)
-            ) as r:
+            async with session.get(url, timeout=aiohttp.ClientTimeout(total=5)) as r:
                 if r.status == 200:
-                    data = await r.json()
-                    imagens = data.get("data", [])
-                    if imagens:
-                        return imagens[0].get("link", url)
+                    html = await r.text()
+                    # Procura por link direto de imagem no HTML
+                    match_link = re.search(r'"(https://i\.imgur\.com/[A-Za-z0-9]+\.[a-z]+)"', html)
+                    if match_link:
+                        return match_link.group(1)
         except Exception:
             pass
+
     return url
 
 
