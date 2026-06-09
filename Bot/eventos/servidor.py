@@ -155,6 +155,10 @@ def registrar(bot):
             if not config:
                 return
 
+            # Respeita o toggle de saída
+            if not config.get("saida_ativo"):
+                return
+
             # Usa canal_saida se configurado, senão cai no canal_boas_vindas
             canal_id = config.get("canal_saida") or config.get("canal_boas_vindas")
             if not canal_id:
@@ -164,17 +168,27 @@ def registrar(bot):
             if not canal:
                 return
 
-            av_url   = member.display_avatar.replace(size=256, format="png").url
-            av_bytes = await _buscar_avatar(av_url)
-            buf      = await gerar_boas_vindas_canvas(
+            av_url    = member.display_avatar.replace(size=256, format="png").url
+            av_bytes  = await _buscar_avatar(av_url)
+            fundo_url = config.get("fundo_saida") or None
+
+            buf = await gerar_boas_vindas_canvas(
                 nome          = member.display_name,
                 avatar_bytes  = av_bytes,
                 nome_servidor = guild.name,
                 total_membros = guild.member_count,
                 entrada       = False,
+                fundo_url     = fundo_url,
             )
+
+            msg_template = config.get("msg_saida") or "👋 **{nome}** saiu do servidor."
+            msg = (msg_template
+                   .replace("{nome}",     member.display_name)
+                   .replace("{servidor}", guild.name)
+                   .replace("{membros}",  str(guild.member_count)))
+
             await canal.send(
-                content = f"👋 **{member.display_name}** saiu do servidor.",
+                content = msg,
                 file    = discord.File(fp=buf, filename="saida.png")
             )
 
