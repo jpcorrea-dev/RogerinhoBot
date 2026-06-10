@@ -7,7 +7,7 @@ from discord import app_commands
 # A loja está passando por uma reformulação completa.
 # Use LOJA_UPDATE_EMBED para exibir a mensagem padronizada.
 
-LOJA_GIF = "https://tenor.com/pt-BR/view/midoriya-izuku-my-hero-academia-boku-no-hero-僕のヒーローアカデミア-anime-gif-17770607"
+LOJA_GIF = "https://media.tenor.com/pdrFUCHWz3IAAAAC/cat-box.gif"
 
 async def _loja_update_embed(interaction_or_ctx):
     """Retorna embed padronizado de loja em update."""
@@ -31,13 +31,13 @@ def registrar(bot):
     loja_group = app_commands.Group(name="loja", description="Gerencia a loja do servidor")
 
     @loja_group.command(name="adicionar", description="Adiciona um item à loja")
-    async def loja_adicionar(interaction: discord.Interaction, **kwargs):
+    async def loja_adicionar(interaction: discord.Interaction):
         await interaction.response.send_message(
             embed=await _loja_update_embed(interaction), ephemeral=True
         )
 
     @loja_group.command(name="remover", description="Remove um item da loja")
-    async def loja_remover(interaction: discord.Interaction, **kwargs):
+    async def loja_remover(interaction: discord.Interaction):
         await interaction.response.send_message(
             embed=await _loja_update_embed(interaction), ephemeral=True
         )
