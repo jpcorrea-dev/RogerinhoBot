@@ -8,7 +8,7 @@ from discord import app_commands
 # Use LOJA_UPDATE_EMBED para exibir a mensagem padronizada.
 
 # Cole aqui a URL direta do GIF (i.ibb.co/...) após fazer upload no ImgBB
-LOJA_GIF = "https://tenor.com/pt-BR/view/midoriya-izuku-my-hero-academia-boku-no-hero-僕のヒーローアカデミア-anime-gif-17770607"
+LOJA_GIF = "https://i.ibb.co/ycjBXvjN/midoriya-izuku-my-hero-academia.gif"
 
 async def _loja_update_embed(interaction_or_ctx):
     """Retorna embed padronizado de loja em update."""
