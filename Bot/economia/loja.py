@@ -7,24 +7,31 @@ from discord import app_commands
 # A loja está passando por uma reformulação completa.
 # Use LOJA_UPDATE_EMBED para exibir a mensagem padronizada.
 
-LOJA_GIF = "https://media.tenor.com/pdrFUCHWz3IAAAAC/cat-box.gif"
+# Cole aqui a URL direta do GIF (i.ibb.co/...) após fazer upload no ImgBB
+LOJA_GIF = "https://tenor.com/bmI6R.gif"
 
 async def _loja_update_embed(interaction_or_ctx):
     """Retorna embed padronizado de loja em update."""
     embed = discord.Embed(
-        title="🛠️ Loja em atualização",
+        title="🔨  Loja em reformulação",
         description=(
-            "A loja está passando por uma **reformulação completa**!\n\n"
-            "**O que vem por aí:**\n"
-            "🏪 **Loja do Servidor** — anuncie qualquer coisa e negocie direto com o admin\n"
-            "🪙 **Loja Rogerinho** — gaste Roger Coins em itens de perfil, boosts e muito mais\n"
-            "🌍 **Ranking Global** — veja quem tem mais coins em todos os servidores\n\n"
-            "*Em breve de volta, mais organizado e muito melhor.*"
+            "━━━━━━━━━━━━━━━━━━━━━━\n"
+            "A loja tá passando por um **update completo** e volta muito melhor!\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n\n"
+            "**✨  O que vem por aí:**\n\n"
+            "🏪  **Loja do Servidor**\n"
+            "┗  Cadastre qualquer item e negocie direto com o admin via DM\n\n"
+            "🪙  **Loja Rogerinho**\n"
+            "┗  Gaste Roger Coins em boosts, títulos e itens de perfil\n\n"
+            "🌍  **Ranking Global de Coins**\n"
+            "┗  Veja quem manda mais em todos os servidores\n\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n"
+            "*Segura a emoção — em breve de volta* 🚧"
         ),
         color=0xF5E642
     )
     embed.set_image(url=LOJA_GIF)
-    embed.set_footer(text="Rogerinho • Em desenvolvimento 🔧")
+    embed.set_footer(text="Rogerinho  •  Em desenvolvimento 🔧")
     return embed
 
 def registrar(bot):
