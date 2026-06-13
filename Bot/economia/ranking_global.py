@@ -1,20 +1,31 @@
 import discord
 from discord import app_commands
 import database
+from economia.ranking_global_canvas import gerar_ranking_global_canvas
 
-
-MEDALHAS = ["🥇", "🥈", "🥉"]
-COINS_EMOJI = "💰"
+SITE_RANKING = "https://rogerinho-bot.vercel.app/coins.html"
 
 
 async def _buscar_ranking(limit: int = 10):
-    """Retorna os top N usuários ordenados por coins DESC."""
-    rows = await database.db_select(
+    return await database.db_select(
         "carteira_global",
         order="coins.desc",
         limit=limit
     )
-    return rows
+
+
+async def _posicao_usuario(user_id: str, top: list) -> tuple:
+    """Retorna (posicao, coins) do usuário. Busca completa se não estiver no top."""
+    for i, row in enumerate(top):
+        if row.get("user_id") == user_id:
+            return i + 1, int(row.get("coins", 0))
+
+    todos = await database.db_select("carteira_global", order="coins.desc")
+    for i, row in enumerate(todos):
+        if row.get("user_id") == user_id:
+            return i + 1, int(row.get("coins", 0))
+
+    return None, 0
 
 
 def registrar(bot):
@@ -31,81 +42,57 @@ def registrar(bot):
 
         if not top:
             await interaction.followup.send(
-                "❌ Nenhum dado de ranking encontrado ainda.", ephemeral=True
+                "❌ Nenhum dado de ranking encontrado ainda. Jogue um minigame e tente novamente!",
+                ephemeral=True
             )
             return
 
-        # ── Monta o embed ──────────────────────────────────────────────────────
-        embed = discord.Embed(
-            title="🌍  Ranking Global — Roger Coins",
-            description="Os maiores acumuladores de Roger Coins em todos os servidores.\n\u200b",
-            color=0xF5C518
-        )
+        # ── Gera o canvas dourado ──────────────────────────────────────────────
+        try:
+            buf    = await gerar_ranking_global_canvas(bot, top)
+            arquivo = discord.File(fp=buf, filename="ranking_global.png")
+        except Exception as e:
+            print(f"[RANKING-GLOBAL] Erro canvas: {e}")
+            arquivo = None
 
-        linhas = []
-        posicao_usuario = None
+        # ── Posição do usuário ─────────────────────────────────────────────────
+        pos_real, coins_real = await _posicao_usuario(user_id, top)
 
-        for i, row in enumerate(top):
-            uid    = row.get("user_id", "")
-            coins  = int(row.get("coins", 0))
-            nome   = row.get("nome") or f"Usuário #{uid[:6]}"
-            pos    = i + 1
-
-            if uid == user_id:
-                posicao_usuario = (pos, coins)
-
-            medalha = MEDALHAS[i] if i < 3 else f"`#{pos}`"
-            destaque = "**" if uid == user_id else ""
-            linhas.append(
-                f"{medalha}  {destaque}{discord.utils.escape_markdown(nome)}{destaque}"
-                f"  —  {coins:,} {COINS_EMOJI}"
-            )
-
-        embed.add_field(
-            name="🏆  Top 10",
-            value="\n".join(linhas),
-            inline=False
-        )
-
-        # ── Posição do usuário (fora do top 10) ───────────────────────────────
-        if posicao_usuario:
-            pos, coins = posicao_usuario
-            if pos <= 10:
-                embed.add_field(
-                    name="\u200b",
-                    value=f"📍 Você está em **#{pos}** com **{coins:,} {COINS_EMOJI}** — você está no top 10!",
-                    inline=False
-                )
+        if pos_real and pos_real <= 10:
+            pos_txt = f"🏆 Você está no **top 10** — posição **#{pos_real}** com **{coins_real:,} 🪙**"
+        elif pos_real:
+            pos_txt = f"📍 Sua posição: **#{pos_real}** com **{coins_real:,} 🪙** — continue jogando!"
         else:
-            # Precisa buscar posição real do usuário
-            todos = await database.db_select("carteira_global", order="coins.desc")
-            pos_real  = None
-            coins_real = 0
-            for i, row in enumerate(todos):
-                if row.get("user_id") == user_id:
-                    pos_real  = i + 1
-                    coins_real = int(row.get("coins", 0))
-                    break
+            pos_txt = "📍 Você ainda não tem Roger Coins. Use `r!trabalhar` para começar!"
 
-            if pos_real:
-                embed.add_field(
-                    name="\u200b",
-                    value=(
-                        f"📍 Sua posição: **#{pos_real}** com **{coins_real:,} {COINS_EMOJI}**\n"
-                        f"Continue jogando para subir no ranking!"
-                    ),
-                    inline=False
-                )
-            else:
-                embed.add_field(
-                    name="\u200b",
-                    value=f"📍 Você ainda não tem Roger Coins. Use `r!trabalhar` para começar!",
-                    inline=False
-                )
-
-        embed.set_footer(
-            text="Rogerinho  •  Roger Coins são ganhos em minigames, missões e tempo em voz"
+        # ── Embed público (canvas) ─────────────────────────────────────────────
+        embed_pub = discord.Embed(
+            title="🌍  Ranking Global — Roger Coins",
+            description=(
+                "Os maiores acumuladores de Roger Coins em todos os servidores.\n\u200b"
+            ),
+            color=0xFFD700
         )
-        embed.set_thumbnail(url="https://cdn.discordapp.com/emojis/1489619045115494461.png")
+        if arquivo:
+            embed_pub.set_image(url="attachment://ranking_global.png")
+        embed_pub.set_footer(
+            text="Rogerinho  •  Coins ganhas em minigames, missões e tempo em voz"
+        )
 
-        await interaction.followup.send(embed=embed)
+        # ── Embed ephemeral (posição + link) — só para quem chamou ────────────
+        embed_priv = discord.Embed(
+            description=(
+                f"{pos_txt}\n\n"
+                f"🔗 **[Ver ranking completo no site]({SITE_RANKING})**"
+            ),
+            color=0xFFD700
+        )
+
+        # Envia o canvas público no canal
+        if arquivo:
+            await interaction.followup.send(embed=embed_pub, file=arquivo)
+        else:
+            await interaction.followup.send(embed=embed_pub)
+
+        # Manda a posição + link só para o usuário (ephemeral)
+        await interaction.followup.send(embed=embed_priv, ephemeral=True)
