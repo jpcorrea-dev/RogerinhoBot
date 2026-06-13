@@ -13,16 +13,23 @@ VOZ_CHECK_INTERVAL = 5  # minutos
 # ── Carteira Global ────────────────────────────────────────────────────────────
 
 async def get_ou_criar_carteira(user_id: str, nome: str = ""):
-    """Retorna (ou cria) a carteira global do usuário."""
     row = await database.get_carteira_global(user_id)
     if not row:
         await database.db_insert("carteira_global", {
             "user_id":          user_id,
+            "nome":             nome or None,
             "coins":            0,
             "trabalhar_ultimo": 0,
             "partidas_jogadas": 0,
         }, upsert=True)
         row = await database.get_carteira_global(user_id)
+    elif nome and row.get("nome") != nome:
+        # Atualiza o nome se mudou (nickname do Discord pode mudar)
+        await database.db_update("carteira_global",
+            {"user_id": user_id},
+            {"nome": nome}
+        )
+        row["nome"] = nome
     return row
 
 async def adicionar_coins(user_id: str, quantidade: int, nome: str = ""):

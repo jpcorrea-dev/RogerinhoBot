@@ -24,6 +24,7 @@ import economia.perfil    as eco_perfil
 import economia.moedas    as eco_moedas
 import economia.loja      as eco_loja
 import economia.missoes   as eco_missoes
+import economia.ranking_global as eco_ranking
 import comandos.ajuda     as cmd_ajuda
 import promocoes.steam    as promo_steam
 import promocoes.epic     as promo_epic
@@ -68,6 +69,7 @@ ev_servidor.registrar(bot)
 cmd_gartic.registrar(bot)
 registrar_termo(bot)
 reg_blackjack(bot)
+eco_ranking.registrar(bot)
 
 # ── Task: limpar partidas antigas ─────────────────────────────────────────────
 @tasks.loop(hours=6)
