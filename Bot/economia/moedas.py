@@ -7,29 +7,20 @@ from i18n import t
 
 TRABALHAR_COOLDOWN = 4 * 3600
 COINS_MINIGAME     = 15
-COINS_VOZ_POR_MIN  = 0.2
-VOZ_CHECK_INTERVAL = 5  # minutos
 
 # ── Carteira Global ────────────────────────────────────────────────────────────
 
 async def get_ou_criar_carteira(user_id: str, nome: str = ""):
+    """Retorna (ou cria) a carteira global do usuário."""
     row = await database.get_carteira_global(user_id)
     if not row:
         await database.db_insert("carteira_global", {
             "user_id":          user_id,
-            "nome":             nome or None,
             "coins":            0,
             "trabalhar_ultimo": 0,
             "partidas_jogadas": 0,
         }, upsert=True)
         row = await database.get_carteira_global(user_id)
-    elif nome and row.get("nome") != nome:
-        # Atualiza o nome se mudou (nickname do Discord pode mudar)
-        await database.db_update("carteira_global",
-            {"user_id": user_id},
-            {"nome": nome}
-        )
-        row["nome"] = nome
     return row
 
 async def adicionar_coins(user_id: str, quantidade: int, nome: str = ""):
@@ -168,20 +159,3 @@ def registrar(bot):
         )
         await atualizar_missao(user_id, guild_id, "usou_trabalhar", True)
         await ctx.send((await t(guild_id, "trabalhar_sucesso")).format(coins=coins))
-
-    # Task: Roger Coins por tempo em canal de voz
-    @tasks.loop(minutes=VOZ_CHECK_INTERVAL)
-    async def check_voz():
-        for guild in bot.guilds:
-            guild_id = str(guild.id)
-            for canal in guild.voice_channels:
-                for membro in canal.members:
-                    if membro.bot:
-                        continue
-                    user_id = str(membro.id)
-                    coins   = int(COINS_VOZ_POR_MIN * VOZ_CHECK_INTERVAL)
-                    if coins > 0:
-                        await adicionar_coins(user_id, coins, membro.display_name)
-                        await atualizar_missao_voz(user_id, guild_id, VOZ_CHECK_INTERVAL)
-
-    bot.check_voz = check_voz

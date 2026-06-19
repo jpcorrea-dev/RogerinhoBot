@@ -19,6 +19,10 @@ import database
 from i18n import t, TEXTOS
 from config import BASE_DIR
 
+import steam.perfil      as steam_perfil
+import steam.conquistas  as steam_conquistas
+
+
 import economia.comandos  as eco_cmds
 import economia.perfil    as eco_perfil
 import economia.moedas    as eco_moedas
@@ -70,6 +74,8 @@ cmd_gartic.registrar(bot)
 registrar_termo(bot)
 reg_blackjack(bot)
 eco_ranking.registrar(bot)
+steam_perfil.registrar(bot)
+steam_conquistas.registrar_task(bot)
 
 # ── Task: limpar partidas antigas ─────────────────────────────────────────────
 @tasks.loop(hours=6)
@@ -360,9 +366,9 @@ async def on_ready():
     carregar_skins_essenciais() 
     if not bot.verificar_promos_pagas.is_running():       bot.verificar_promos_pagas.start()
     if not bot.verificar_epic_gratis.is_running():        bot.verificar_epic_gratis.start()
-    if not bot.check_voz.is_running():                    bot.check_voz.start()
     if not limpar_partidas.is_running():                  limpar_partidas.start()
     if not check_itens_expirados.is_running():            check_itens_expirados.start()
+    if not bot.monitorar_conquistas.is_running():         bot.monitorar_conquistas.start()
     await bot.change_presence(activity=discord.Game(name=f"r!ajuda || {VERSAO}"))
     try:
         synced = await bot.tree.sync()
