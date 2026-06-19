@@ -1,6 +1,5 @@
 import discord
 from discord.ext import commands
-from discord import app_commands
 
 
 # ── LOJA TEMPORARIAMENTE DESATIVADA ─────────────────────────────────────────
@@ -35,28 +34,6 @@ async def _loja_update_embed(interaction_or_ctx):
     return embed
 
 def registrar(bot):
-    loja_group = app_commands.Group(name="loja", description="Gerencia a loja do servidor")
-
-    @loja_group.command(name="adicionar", description="Adiciona um item à loja")
-    async def loja_adicionar(interaction: discord.Interaction):
-        await interaction.response.send_message(
-            embed=await _loja_update_embed(interaction), ephemeral=True
-        )
-
-    @loja_group.command(name="remover", description="Remove um item da loja")
-    async def loja_remover(interaction: discord.Interaction):
-        await interaction.response.send_message(
-            embed=await _loja_update_embed(interaction), ephemeral=True
-        )
-
-    @loja_group.command(name="listar", description="Lista os itens da loja")
-    async def loja_listar(interaction: discord.Interaction):
-        await interaction.response.send_message(
-            embed=await _loja_update_embed(interaction), ephemeral=True
-        )
-
-    bot.tree.add_command(loja_group)
-
     @bot.command(name="loja")
     @commands.cooldown(1, 10, commands.BucketType.user)
     async def loja(ctx):

@@ -28,6 +28,7 @@ class AjudaSelect(discord.ui.Select):
             discord.SelectOption(label="Ranking",      emoji="🏆", value="rank"),
             discord.SelectOption(label="Promoções",    emoji="💰", value="promo"),
             discord.SelectOption(label="Economia",     emoji="🪙", value="economia"),
+            discord.SelectOption(label="Steam",        emoji="🎯", value="steam"),
             discord.SelectOption(label="Premium",      emoji="👑", value="premium"),
         ]
         if is_premium:
@@ -98,19 +99,33 @@ class AjudaSelect(discord.ui.Select):
                 inline=False
             )
 
+        elif self.values[0] == "steam":
+            embed.title = "🎯  Steam"
+            embed.color = 0x66C0F4
+            embed.description = (
+                "Conecte sua conta Steam e mostre sua vida gamer!\n\n"
+                "**🔗 Vincular conta**\n"
+                "`/steam conectar` — Cola o link do seu perfil Steam\n\n"
+                "**🃏 Card de perfil**\n"
+                "`/steam perfil` — Veja seu card com jogos recentes e nível\n"
+                "`/steam perfil @alguem` — Veja o card de outro usuário\n\n"
+                "**🏆 Conquistas**\n"
+                "O bot monitora suas conquistas automaticamente e posta no canal configurado.\n\n"
+                "**⚙️ Configuração (admin)**\n"
+                "`/config steam canal` — Define onde as conquistas serão anunciadas\n\n"
+                "> 🔒 Seu perfil Steam precisa ser **público** para funcionar."
+            )
+
         elif self.values[0] == "premium":
             embed.title       = await t(self.guild_id, "ajuda_premium_nome")
             embed.description = await t(self.guild_id, "ajuda_premium_valor")
 
         elif self.values[0] == "pro":
-            embed.title       = "✨ Comandos Exclusivos Pro"
-            embed.color       = 0xA855F7
+            embed.title = "✨ Comandos Exclusivos Pro"
+            embed.color = 0xA855F7
             embed.description = (
                 "Seu servidor tem **Rogerinho Pro** ativo! 🎉\n\n"
                 "**⚙️ Configuração**\n"
-                "`/config-gartic ativar` — Ativa pontuação do Gartic\n"
-                "`/config-gartic desativar` — Desativa pontuação\n"
-                "`/config-gartic canal` — Define canal monitorado\n"
                 "`/skin-loja` — Muda o tema visual da loja\n"
                 "`r!set-pts @user` — Ajusta pontos manualmente\n"
                 "`r!resetar` — Reseta o ranking do servidor\n\n"

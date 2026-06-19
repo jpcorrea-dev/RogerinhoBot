@@ -20,16 +20,16 @@ TEXTOS = {
         "ajuda_home_desc": "Olá! Eu sou o Rogerinho. Use o menu abaixo para navegar entre as minhas funcionalidades.",
         
         "ajuda_rank_nome": "🏆 Sistema de Ranking",
-        "ajuda_rank_valor": "`r!set-ranking` - Define canal do Hall da Fama.",
+        "ajuda_rank_valor": "`r!set-ranking` - Define canal do Hall da Fama.\n`/ranking-global` - Top 10 de Roger Coins de todos os servidores.",
 
         "ajuda_promo_nome": "💰 Promoções",
         "ajuda_promo_valor": "`r!set-steam` - Ofertas da Steam.\n`r!set-epic` - Jogos grátis da Epic.\n`r!set-all` - Configura os dois.",
 
         "ajuda_economia_nome": "🪙 Economia",
-        "ajuda_economia_valor": "`r!perfil` - Veja seu perfil.\n`r!trabalhar` - Ganhe Roger Coins.\n`r!loja` - Veja a loja do servidor.\n`r!missoes` - Veja suas missões diárias.",
+        "ajuda_economia_valor": "`r!perfil` - Veja seu perfil.\n`r!trabalhar` - Ganhe Roger Coins.\n`r!missoes` - Veja suas missões diárias.\n`/ranking-global` - Ranking global de Roger Coins.",
         
         "ajuda_config_nome": "⚙️ Configurações",
-        "ajuda_config_valor": "`/status` - Vê o estado atual do bot.\n`/idioma` - Altera a língua do bot.",
+        "ajuda_config_valor": "`/status` - Vê o estado atual do bot.\n`/idioma` - Altera a língua do bot.\n`/config steam canal` - Define o canal de conquistas Steam.",
 
         "ajuda_mini_nome": "🎮 Diversão e Minigames",
         "ajuda_mini_valor": (
@@ -39,6 +39,7 @@ TEXTOS = {
         "`/iniciar modo:Truco tipo_truco:Paulista formato:2x2` - Truco Paulista 2x2.\n"
         "`/iniciar modo:Truco tipo_truco:Mineiro formato:1x1` - Truco Mineiro 1x1.\n"
         "`/iniciar modo:Truco tipo_truco:Mineiro formato:2x2` - Truco Mineiro 2x2.\n"
+        "`/blackjack` - Jogue Blackjack contra o bot.\n"
         "`r!termo X` - Jogo de palavras (X = nº de letras)."
         ),
 
@@ -166,16 +167,16 @@ TEXTOS = {
         "ajuda_home_desc": "Hello! I'm Rogerinho. Use the menu below to navigate through my features.",
         
         "ajuda_rank_nome": "🏆 Ranking System",
-        "ajuda_rank_valor": "`r!set-ranking` - Set Hall of Fame channel.",
+        "ajuda_rank_valor": "`r!set-ranking` - Set Hall of Fame channel.\n`/ranking-global` - Top 10 Roger Coins across all servers.",
 
         "ajuda_promo_nome": "💰 Promotions",
         "ajuda_promo_valor": "`r!set-steam` - Steam offers.\n`r!set-epic` - Epic free games.\n`r!set-all` - Configures both.",
 
         "ajuda_economia_nome": "🪙 Economy",
-        "ajuda_economia_valor": "`r!profile` - Check your profile.\n`r!work` - Earn Roger Coins.\n`r!shop` - See server shop.\n`r!missions` - Check your daily missions.",
+        "ajuda_economia_valor": "`r!profile` - Check your profile.\n`r!work` - Earn Roger Coins.\n`r!missions` - Check your daily missions.\n`/ranking-global` - Global Roger Coins ranking.",
 
         "ajuda_config_nome": "⚙️ Settings",
-        "ajuda_config_valor": "`/status` - Check bot status.\n`/idioma` - Change bot language.",
+        "ajuda_config_valor": "`/status` - Check bot status.\n`/idioma` - Change bot language.\n`/config steam canal` - Set Steam achievements channel.",
 
         "ajuda_mini_nome": "🎮 Fun and Minigames",
         "ajuda_mini_valor": (
@@ -185,6 +186,7 @@ TEXTOS = {
         "`/iniciar mode:Truco tipo_truco:Paulista formato:2x2` - Paulista Truco 2v2.\n"
         "`/iniciar mode:Truco tipo_truco:Mineiro formato:1x1` - Mineiro Truco 1v1.\n"
         "`/iniciar mode:Truco tipo_truco:Mineiro formato:2x2` - Mineiro Truco 2v2.\n"
+        "`/blackjack` - Play Blackjack against the bot.\n"
         "`r!termo X` - Word game (X = number of letters)."
         ),
 

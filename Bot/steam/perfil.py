@@ -345,4 +345,57 @@ def registrar(bot):
 
         await interaction.followup.send(embed=embed, file=arquivo)
 
+    # ── Config: canal de conquistas ────────────────────────────────────────────
+
+    config_group = app_commands.Group(
+        name="config",
+        description="Configurações do servidor"
+    )
+
+    steam_config = app_commands.Group(
+        name="steam",
+        description="Configurações da integração Steam",
+        parent=config_group
+    )
+
+    @steam_config.command(
+        name="canal",
+        description="Define o canal onde as conquistas Steam serão anunciadas"
+    )
+    @app_commands.describe(canal="Canal de texto para os anúncios de conquistas")
+    @app_commands.checks.has_permissions(administrator=True)
+    async def config_steam_canal(
+        interaction: discord.Interaction,
+        canal: discord.TextChannel
+    ):
+        guild_id = str(interaction.guild_id)
+
+        await database.db_insert(
+            "config_canais",
+            {"guild_id": guild_id, "canal_conquistas_steam": str(canal.id)},
+            upsert=True
+        )
+
+        embed = discord.Embed(
+            title="✅  Canal de conquistas configurado!",
+            description=(
+                f"Conquistas Steam serão anunciadas em {canal.mention}.\n\n"
+                "Certifique-se de que o Rogerinho tem permissão de **Enviar Mensagens** nesse canal."
+            ),
+            color=0x66C0F4
+        )
+        embed.set_footer(text="Rogerinho Steam  •  /steam conectar para vincular sua conta")
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+    @config_steam_canal.error
+    async def config_steam_canal_error(interaction: discord.Interaction, error):
+        if isinstance(error, app_commands.errors.MissingPermissions):
+            await interaction.response.send_message(
+                "🔒 Você precisa ser **Administrador** para configurar isso.", ephemeral=True)
+
     bot.tree.add_command(steam_group)
+
+    # Registra /config steam canal só se o grupo /config ainda não existir
+    existing = bot.tree.get_command("config")
+    if existing is None:
+        bot.tree.add_command(config_group)
