@@ -1,30 +1,35 @@
 import io
 import os
+import re
 import aiohttp
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# ── Paleta Dourada ────────────────────────────────────────────────────────────
-OURO_BRILHANTE = (255, 215,   0)
-OURO_ESCURO    = (180, 140,   0)
-OURO_SUAVE     = (255, 240, 150)
-BRONZE         = (205, 127,  50)
-PRATA          = (192, 192, 192)
-BRANCO         = (255, 255, 255)
-PRETO_SUAVE    = ( 12,  10,  22)
-CINZA_ESCURO   = ( 30,  25,  50)
-CINZA_MEDIO    = (100,  90, 140)
-CIANO_COINS    = (255, 200,  50)   # cor dos valores para posições 4-10
+# ── Paleta ────────────────────────────────────────────────────────────────────
+OURO         = (255, 215,   0)
+OURO_ESCURO  = (160, 120,   0)
+OURO_SUAVE   = (255, 240, 150)
+BRONZE       = (205, 127,  50)
+PRATA        = (192, 192, 192)
+BRANCO       = (255, 255, 255)
+BG           = ( 12,  10,  22)
+CARD         = ( 26,  22,  46)
+CINZA        = ( 90,  80, 130)
+COINS_COR    = (255, 200,  50)
 
 W, H = 1000, 1500
 
 
 # ── Fontes ────────────────────────────────────────────────────────────────────
 
-def _fonte(tamanho: int):
-    """Jersey10 → DejaVuSans-Bold → default."""
-    for nome in ["Jersey10-Regular.ttf", "DejaVuSans-Bold.ttf", "DejaVuSans.ttf"]:
+def _fonte(tamanho: int, negrito: bool = False):
+    preferencia = (
+        ["Jersey10-Regular.ttf", "DejaVuSans-Bold.ttf", "DejaVuSans.ttf"]
+        if not negrito
+        else ["DejaVuSans-Bold.ttf", "Jersey10-Regular.ttf", "DejaVuSans.ttf"]
+    )
+    for nome in preferencia:
         caminho = os.path.join(BASE_DIR, "fontes", nome)
         if os.path.exists(caminho):
             try:
@@ -34,30 +39,55 @@ def _fonte(tamanho: int):
     return ImageFont.load_default()
 
 
+# ── Limpeza de nomes ──────────────────────────────────────────────────────────
+
+_EMOJI_RE = re.compile(
+    "["
+    "\U0001F300-\U0001FBFF"
+    "\U00002600-\U000027BF"
+    "\U0000FE00-\U0000FE0F"
+    "\U0001F1E0-\U0001F1FF"
+    "\U00002702-\U000027B0"
+    "\U000024C2-\U0001F251"
+    "]+",
+    flags=re.UNICODE,
+)
+
+def _limpar(texto: str, limite: int = 16) -> str:
+    texto = _EMOJI_RE.sub("", texto)
+    texto = "".join(c for c in texto if ord(c) < 0x10000)
+    return texto.strip()[:limite]
+
+
 # ── Helpers visuais ───────────────────────────────────────────────────────────
 
-def _circulo(img: Image.Image, avatar: Image.Image, cx: int, cy: int,
-             raio: int, cor_anel: tuple):
-    """Cola avatar circular com anel colorido e sombra suave."""
-    tamanho = raio * 2
-    av = avatar.resize((tamanho, tamanho), Image.LANCZOS).convert("RGBA")
+def _sombra(draw, xy, texto, font, fill, anchor="mm"):
+    x, y = xy
+    draw.text((x + 3, y + 3), texto, fill=(0, 0, 0, 210), font=font, anchor=anchor)
+    draw.text((x, y),         texto, fill=fill,            font=font, anchor=anchor)
+
+
+def _circulo(img, avatar_bytes, cx, cy, raio, cor_anel):
+    t = raio * 2
+    try:
+        av = Image.open(io.BytesIO(avatar_bytes)).convert("RGBA").resize((t, t), Image.LANCZOS)
+    except Exception:
+        av = Image.new("RGBA", (t, t), CARD)
 
     # Sombra
-    sombra = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    ImageDraw.Draw(sombra).ellipse(
-        [cx - raio - 6, cy - raio - 4, cx + raio + 6, cy + raio + 10],
-        fill=(0, 0, 0, 120)
+    sh = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).ellipse(
+        [cx - raio - 7, cy - raio - 5, cx + raio + 7, cy + raio + 12],
+        fill=(0, 0, 0, 130)
     )
-    sombra = sombra.filter(ImageFilter.GaussianBlur(8))
-    img.paste(sombra, (0, 0), sombra)
+    sh = sh.filter(ImageFilter.GaussianBlur(9))
+    img.paste(sh, (0, 0), sh)
 
-    # Máscara redonda
-    mask = Image.new("L", (tamanho, tamanho), 0)
-    ImageDraw.Draw(mask).ellipse([0, 0, tamanho, tamanho], fill=255)
+    mask = Image.new("L", (t, t), 0)
+    ImageDraw.Draw(mask).ellipse([0, 0, t, t], fill=255)
     av.putalpha(mask)
     img.paste(av, (cx - raio, cy - raio), av)
 
-    # Anel
     esp = 5
     anel = Image.new("RGBA", img.size, (0, 0, 0, 0))
     ImageDraw.Draw(anel).ellipse(
@@ -67,169 +97,179 @@ def _circulo(img: Image.Image, avatar: Image.Image, cx: int, cy: int,
     img.paste(anel, (0, 0), anel)
 
 
-def _texto_sombra(draw: ImageDraw.Draw, xy: tuple, texto: str,
-                  font, fill: tuple, anchor: str = "mm"):
-    x, y = xy
-    draw.text((x + 3, y + 3), texto, fill=(0, 0, 0, 200), font=font, anchor=anchor)
-    draw.text((x, y), texto, fill=fill, font=font, anchor=anchor)
+def _icone_coins(img, x, y, tamanho=28):
+    caminho = os.path.join(BASE_DIR, "img", "perfil", "coins.png")
+    try:
+        icone = Image.open(caminho).convert("RGBA").resize((tamanho, tamanho), Image.LANCZOS)
+        img.paste(icone, (x, y), icone)
+    except Exception:
+        pass
 
 
-def _fundo_gradiente() -> Image.Image:
-    """Cria o fundo escuro com glow dourado central."""
-    img = Image.new("RGBA", (W, H), PRETO_SUAVE)
+def _separador(draw, y):
+    draw.line([(70, y), (W - 70, y)], fill=(*OURO_ESCURO, 70), width=1)
+
+
+# ── Linha de coins com ícone centralizado ────────────────────────────────────
+
+def _coins_centralizado(img, draw, cx, y, valor_str, font, cor):
+    """Desenha [ícone moeda] + [texto valor] horizontalmente centrado em cx."""
+    ic = 30
+    gap = 7
+    tw = draw.textlength(valor_str, font=font)
+    bloco = ic + gap + tw
+    ix = int(cx - bloco / 2)
+    iy = y - ic // 2
+    _icone_coins(img, ix, iy, ic)
+    _sombra(draw, (ix + ic + gap, y), valor_str, font, cor, anchor="lm")
+
+
+def _coins_direita(img, draw, right_x, y, valor_str, font, cor):
+    """Desenha [ícone moeda] + [texto valor] alinhado à direita em right_x."""
+    ic = 26
+    gap = 6
+    tw = draw.textlength(valor_str, font=font)
+    bloco = ic + gap + tw
+    ix = int(right_x - bloco)
+    iy = y - ic // 2
+    _icone_coins(img, ix, iy, ic)
+    _sombra(draw, (ix + ic + gap, y), valor_str, font, cor, anchor="lm")
+
+
+# ── Fundo ─────────────────────────────────────────────────────────────────────
+
+def _fundo():
+    img = Image.new("RGBA", (W, H), BG)
     draw = ImageDraw.Draw(img)
 
-    # Faixas horizontais sutis
-    for i in range(0, H, 60):
-        alpha = 8 if (i // 60) % 2 == 0 else 0
-        draw.rectangle([0, i, W, i + 59], fill=(*CINZA_ESCURO, alpha))
-
-    # Glow central dourado
+    # Glow dourado suave no topo
     glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    g = ImageDraw.Draw(glow)
-    g.ellipse([W // 2 - 350, -100, W // 2 + 350, 400],
-              fill=(*OURO_ESCURO, 35))
-    glow = glow.filter(ImageFilter.GaussianBlur(90))
+    ImageDraw.Draw(glow).ellipse([W // 2 - 360, -120, W // 2 + 360, 440],
+                                  fill=(*OURO_ESCURO, 28))
+    glow = glow.filter(ImageFilter.GaussianBlur(100))
     img.paste(glow, (0, 0), glow)
 
     # Borda dourada tênue
-    draw.rectangle([0, 0, W - 1, H - 1],
-                   outline=(*OURO_ESCURO, 80), width=3)
-
+    draw.rectangle([0, 0, W - 1, H - 1], outline=(*OURO_ESCURO, 70), width=3)
     return img
-
-
-def _linha_separadora(draw: ImageDraw.Draw, y: int):
-    draw.line([(80, y), (W - 80, y)], fill=(*OURO_ESCURO, 60), width=1)
 
 
 # ── Gerador Principal ─────────────────────────────────────────────────────────
 
 async def gerar_ranking_global_canvas(bot, dados: list) -> io.BytesIO:
-    """
-    dados: lista de dicts com keys: user_id, nome, coins, partidas_jogadas
-    Retorna BytesIO com PNG pronto para discord.File.
-    """
-    img  = _fundo_gradiente()
+    img  = _fundo()
     draw = ImageDraw.Draw(img)
 
-    f_titulo  = _fonte(72)
-    f_sub     = _fonte(34)
-    f_nomes   = _fonte(55)
-    f_pontos  = _fonte(38)
-    f_pos     = _fonte(42)
-    f_coins   = _fonte(32)
-    f_pequeno = _fonte(28)
+    f_titulo  = _fonte(74)
+    f_sub     = _fonte(30)
+    f_nome_g  = _fonte(52)
+    f_nome_l  = _fonte(48)
+    f_coins_g = _fonte(40)
+    f_coins_l = _fonte(34)
+    f_detalhe = _fonte(26)
+    f_pos     = _fonte(40)
 
-    # ── Cabeçalho ─────────────────────────────────────────────────────────────
-    _texto_sombra(draw, (W // 2, 58),
-                  "RANKING GLOBAL", f_titulo, OURO_BRILHANTE, anchor="mt")
-    _texto_sombra(draw, (W // 2, 132),
-                  "Roger Coins • Todos os servidores", f_sub, OURO_SUAVE, anchor="mt")
+    # ── Cabeçalho ──────────────────────────────────────────────────────────────
+    _sombra(draw, (W // 2, 54),  "RANKING GLOBAL", f_titulo, OURO, anchor="mt")
+    _sombra(draw, (W // 2, 134), "Roger Coins  •  Todos os servidores", f_sub, OURO_SUAVE, anchor="mt")
+    draw.line([(60, 185), (W - 60, 185)], fill=(*OURO, 75), width=2)
 
-    draw.line([(60, 178), (W - 60, 178)], fill=(*OURO_BRILHANTE, 90), width=2)
-
-    # ── Avatares async ────────────────────────────────────────────────────────
+    # ── Busca avatares ─────────────────────────────────────────────────────────
+    avatar_bytes_map = {}
     async with aiohttp.ClientSession() as session:
-
         for i, row in enumerate(dados[:10], start=1):
-            user_id  = row.get("user_id", "")
-            nome     = (row.get("nome") or f"Usuário #{str(user_id)[:6]}")[:15]
-            coins    = int(row.get("coins", 0))
-            partidas = int(row.get("partidas_jogadas", 0))
-
-            # Busca user do Discord para avatar
-            user = bot.get_user(int(user_id))
-            if not user:
-                try:
-                    user = await bot.fetch_user(int(user_id))
-                except Exception:
-                    user = None
-
-            avatar_url = (
-                user.display_avatar.with_size(256).url
-                if user else bot.user.display_avatar.url
-            )
-
+            uid = row.get("user_id", "")
             try:
-                async with session.get(avatar_url) as resp:
-                    av_bytes = await resp.read() if resp.status == 200 else b""
+                user = bot.get_user(int(uid))
+                if not user:
+                    user = await bot.fetch_user(int(uid))
+                url = user.display_avatar.with_size(256).url
             except Exception:
-                av_bytes = b""
-
+                url = ""
             try:
-                avatar = Image.open(io.BytesIO(av_bytes)).convert("RGBA")
+                async with session.get(url) as resp:
+                    avatar_bytes_map[i] = await resp.read() if resp.status == 200 else b""
             except Exception:
-                avatar = Image.new("RGBA", (256, 256), CINZA_ESCURO)
+                avatar_bytes_map[i] = b""
 
-            # ── Top 3 — pódio ─────────────────────────────────────────────────
-            if i <= 3:
-                # Posições X dos três primeiros (1°centro, 2°esquerda, 3°direita)
-                configs = {
-                    1: {"cx": 500, "cy": 310, "raio": 90,
-                        "cor_anel": OURO_BRILHANTE, "cor_pts": OURO_BRILHANTE,
-                        "emoji": "🥇", "label_y_off": 220},
-                    2: {"cx": 200, "cy": 355, "raio": 75,
-                        "cor_anel": PRATA, "cor_pts": PRATA,
-                        "emoji": "🥈", "label_y_off": 195},
-                    3: {"cx": 800, "cy": 380, "raio": 68,
-                        "cor_anel": BRONZE, "cor_pts": BRONZE,
-                        "emoji": "🥉", "label_y_off": 185},
-                }
-                cfg = configs[i]
-                cx, cy = cfg["cx"], cfg["cy"]
+    # ── Pódio (top 3) ──────────────────────────────────────────────────────────
+    # Layout: 1° centralizado (grande), 2° esquerda, 3° direita
+    # Limites de nome para evitar overflow nas laterais:
+    #   2° (cx=192): máx 10 chars;  3° (cx=808): máx 10 chars;  1° (cx=500): máx 14 chars
+    podio = {
+        1: {"cx": 500, "cy": 290, "raio": 95, "cor": OURO,   "lim": 13},
+        2: {"cx": 195, "cy": 345, "raio": 78, "cor": PRATA,  "lim": 10},
+        3: {"cx": 805, "cy": 365, "raio": 70, "cor": BRONZE, "lim": 10},
+    }
 
-                _circulo(img, avatar, cx, cy, cfg["raio"], cfg["cor_anel"])
+    max_y_podio = 0
+    for pos, cfg in podio.items():
+        if pos - 1 >= len(dados):
+            continue
+        row    = dados[pos - 1]
+        cx, cy, raio = cfg["cx"], cfg["cy"], cfg["raio"]
+        nome   = _limpar(row.get("nome") or f"User #{str(row.get('user_id',''))[:6]}", cfg["lim"])
+        coins  = int(row.get("coins", 0))
+        parts  = int(row.get("partidas_jogadas", 0))
 
-                # Nome
-                _texto_sombra(draw,
-                              (cx, cy + cfg["label_y_off"] - 45),
-                              nome, f_nomes, BRANCO)
-                # Coins
-                _texto_sombra(draw,
-                              (cx, cy + cfg["label_y_off"]),
-                              f"🪙 {coins:,}", f_pontos, cfg["cor_pts"])
-                # Partidas (menor)
-                _texto_sombra(draw,
-                              (cx, cy + cfg["label_y_off"] + 40),
-                              f"{partidas} partidas", f_pequeno, CINZA_MEDIO)
+        _circulo(img, avatar_bytes_map.get(pos, b""), cx, cy, raio, cfg["cor"])
 
-            # ── Posições 4–10 — lista ──────────────────────────────────────────
-            else:
-                # Começa em y=610, cada linha tem ~122px
-                base_y   = 610
-                linha_h  = 122
-                y        = base_y + (i - 4) * linha_h
+        # Posições verticais calculadas a partir do fundo do avatar
+        nome_y     = cy + raio + 34
+        coins_y    = nome_y + 56
+        partidas_y = coins_y + 42
 
-                _linha_separadora(draw, y - 8)
+        _sombra(draw, (cx, nome_y), nome, f_nome_g, BRANCO, anchor="mt")
+        _coins_centralizado(img, draw, cx, coins_y, f"{coins:,}", f_coins_g, cfg["cor"])
+        draw.text((cx, partidas_y),
+                  f"{parts} partida{'s' if parts != 1 else ''}",
+                  fill=CINZA, font=f_detalhe, anchor="mt")
 
-                # Avatar pequeno
-                _circulo(img, avatar, cx=120, cy=y + 45, raio=38,
-                         cor_anel=(*OURO_ESCURO, 180))
+        max_y_podio = max(max_y_podio, partidas_y + 32)
 
-                # Número da posição
-                _texto_sombra(draw, (192, y + 45),
-                              f"#{i}", f_pos, OURO_SUAVE, anchor="lm")
+    # ── Separador entre pódio e lista ─────────────────────────────────────────
+    sep_y    = max_y_podio + 20
+    lista_y0 = sep_y + 32
+    _separador(draw, sep_y)
 
-                # Nome
-                _texto_sombra(draw, (265, y + 30),
-                              nome, f_nomes, BRANCO, anchor="lm")
+    # ── Lista (posições 4–10) ──────────────────────────────────────────────────
+    linha_h = 120
 
-                # Partidas (abaixo do nome)
-                draw.text((266, y + 68),
-                          f"{partidas} partidas", fill=CINZA_MEDIO,
-                          font=f_pequeno, anchor="lm")
+    for i in range(3, min(10, len(dados))):
+        row   = dados[i]
+        pos   = i + 1
+        nome  = _limpar(row.get("nome") or f"User #{str(row.get('user_id',''))[:6]}", 18)
+        coins = int(row.get("coins", 0))
+        parts = int(row.get("partidas_jogadas", 0))
 
-                # Coins (alinhado à direita)
-                _texto_sombra(draw, (W - 80, y + 45),
-                              f"🪙 {coins:,}", f_coins, CIANO_COINS, anchor="rm")
+        y   = lista_y0 + (i - 3) * linha_h
+        cty = y + 46        # centro vertical da linha
 
-    # ── Rodapé ─────────────────────────────────────────────────────────────────
-    draw.line([(60, H - 80), (W - 60, H - 80)],
-              fill=(*OURO_BRILHANTE, 60), width=1)
-    _texto_sombra(draw, (W // 2, H - 46),
-                  "Rogerinho  •  rogerinho-bot.vercel.app/coins",
-                  f_pequeno, OURO_ESCURO, anchor="mm")
+        _separador(draw, y - 6)
+
+        # Avatar
+        _circulo(img, avatar_bytes_map.get(pos, b""), cx=112, cy=cty, raio=38,
+                 cor_anel=(*OURO_ESCURO, 200))
+
+        # Posição
+        _sombra(draw, (185, cty), f"#{pos}", f_pos, OURO_SUAVE, anchor="lm")
+
+        # Nome
+        _sombra(draw, (260, y + 26), nome, f_nome_l, BRANCO, anchor="lm")
+
+        # Partidas
+        draw.text((261, y + 64),
+                  f"{parts} partida{'s' if parts != 1 else ''}",
+                  fill=CINZA, font=f_detalhe, anchor="lm")
+
+        # Coins alinhado à direita
+        _coins_direita(img, draw, W - 72, cty, f"{coins:,}", f_coins_l, COINS_COR)
+
+    # ── Rodapé ────────────────────────────────────────────────────────────────
+    draw.line([(60, H - 72), (W - 60, H - 72)], fill=(*OURO, 45), width=1)
+    _sombra(draw, (W // 2, H - 38),
+            "Rogerinho  •  rogerinho-bot.vercel.app/coins",
+            f_detalhe, OURO_ESCURO, anchor="mm")
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
