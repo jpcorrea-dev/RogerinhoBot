@@ -271,8 +271,10 @@ def registrar(bot):
         user_id = str(interaction.user.id)
 
         # Salva no banco
+        guild_id = str(interaction.guild_id)
         await database.db_insert("steam_perfis", {
             "user_id":              user_id,
+            "guild_id":             guild_id,
             "steam_id":             steam_id,
             "ultima_conquista_id":  None,
             "ultima_verificacao":   int(time.time()),
