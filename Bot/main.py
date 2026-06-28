@@ -22,6 +22,8 @@ from config import BASE_DIR
 import steam.perfil      as steam_perfil
 import steam.conquistas  as steam_conquistas
 
+import wishlist.wishlist as wl_cmd
+import wishlist.monitor  as wl_monitor
 
 import economia.comandos  as eco_cmds
 import economia.perfil    as eco_perfil
@@ -76,6 +78,8 @@ reg_blackjack(bot)
 eco_ranking.registrar(bot)
 steam_perfil.registrar(bot)
 steam_conquistas.registrar_task(bot)
+wl_cmd.registrar(bot)
+wl_monitor.registrar_task(bot)
 
 # ── Task: limpar partidas antigas ─────────────────────────────────────────────
 @tasks.loop(hours=6)
@@ -369,6 +373,7 @@ async def on_ready():
     if not limpar_partidas.is_running():                  limpar_partidas.start()
     if not check_itens_expirados.is_running():            check_itens_expirados.start()
     if not bot.monitorar_conquistas.is_running():         bot.monitorar_conquistas.start()
+    if not bot.monitorar_wishlist.is_running():           bot.monitorar_wishlist.start()
     await bot.change_presence(activity=discord.Game(name=f"r!ajuda || {VERSAO}"))
     try:
         synced = await bot.tree.sync()
