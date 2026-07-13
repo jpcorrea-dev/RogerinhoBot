@@ -98,6 +98,16 @@ async def limpar_partidas():
     except Exception as e:
         print(f"Erro limpar_partidas: {e}")
 
+# ── Task: Requisiçao API / Dashboard  ─────────────────────────────────────────────
+@tasks.loop(minutes=14)
+async def keep_alive_api():
+    import aiohttp
+    try:
+        async with aiohttp.ClientSession() as s:
+            await s.get("https://rogerinho-api.onrender.com/health", timeout=aiohttp.ClientTimeout(total=10))
+    except Exception:
+        pass
+
 # ── Assinatura do Premium ─────────────────────────────────────────────
 
 @bot.tree.command(name="premium", description="Adquira o Rogerinho Pro para este servidor")
