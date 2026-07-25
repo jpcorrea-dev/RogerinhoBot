@@ -351,14 +351,13 @@ async def _rodar_lobby_truco(interaction, key, tipo, fmt, max_j, guild_id):
         )
         return
     await iniciar_truco(interaction.channel, jogadores, tipo, fmt, guild_id)
-@commands.is_owner() 
+
+@bot.command(name="ativar-premium")
+@commands.is_owner()
 async def comando_ativar_premium(ctx, guild_id: str = None, dias: int = 30):
-    # Se você não passar um ID, ele usa o ID do servidor atual
     alvo_id = guild_id or str(ctx.guild.id)
-    
     try:
-        # Aqui chamamos a função que você já tem no seu arquivo
-        await ativar_premium(alvo_id, dias) 
+        await ativar_premium(alvo_id, dias)
         await ctx.send(f"✅ **Premium Ativado!**\nServidor: `{alvo_id}`\nDuração: `{dias} dias`.")
     except Exception as e:
         await ctx.send(f"❌ Erro ao ativar: {e}")
