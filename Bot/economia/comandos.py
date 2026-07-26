@@ -1,11 +1,15 @@
+import discord
+from discord import app_commands
 from discord.ext import commands
 import database
 from i18n import t
 from economia.hall import atualizar_hall_da_fama
-from economia.missoes import verificar_missao_pontos
 from economia.premium import verificar_premium
 
+
 def registrar(bot):
+
+    # ── r!set-ranking (prefixo — mantém) ─────────────────────────────────────
 
     @bot.command(name="set-ranking")
     @commands.has_permissions(administrator=True)
@@ -19,47 +23,107 @@ def registrar(bot):
     @set_ranking.error
     async def set_ranking_error(ctx, error):
         if isinstance(error, commands.MissingPermissions):
-            await ctx.send("🔒 Você precisa ser **Administrador** do servidor para usar este comando.", delete_after=10)
+            await ctx.send(
+                "🔒 Você precisa ser **Administrador** para usar este comando.", delete_after=10)
 
-    @bot.command(name="set-pts")
-    @commands.has_permissions(administrator=True)
-    async def ajustar_pontos(ctx, membro: commands.MemberConverter, quantidade: int):
-        guild_id = str(ctx.guild.id)
+    # ── /set-pts (slash Pro) ──────────────────────────────────────────────────
+
+    @bot.tree.command(
+        name="set-pts",
+        description="Dá ou retira pontos de um membro no Hall da Fama (Pro)"
+    )
+    @app_commands.describe(
+        membro="Membro que terá os pontos ajustados",
+        quantidade="Quantidade de pontos (use negativo para remover, ex: -10)"
+    )
+    @app_commands.checks.has_permissions(administrator=True)
+    async def set_pts(interaction: discord.Interaction,
+                      membro: discord.Member, quantidade: int):
+        guild_id = str(interaction.guild_id)
+
         if not await verificar_premium(guild_id):
-            await ctx.send("👑 Este comando é exclusivo do **Rogerinho Pro**!\nVeja os planos em: https://rogerinho-bot.vercel.app/#precos")
+            await interaction.response.send_message(
+                "👑 `/set-pts` é exclusivo do **Rogerinho Pro**!\n"
+                "Veja os planos em: https://rogerinho-bot.vercel.app/#precos",
+                ephemeral=True)
             return
+
         user_id = str(membro.id)
         nome    = membro.display_name
-        rows    = await database.db_select("ranking", {"user_id": user_id, "id_servidor": guild_id})
+        rows    = await database.db_select("ranking",
+                    {"user_id": user_id, "id_servidor": guild_id})
         atual   = rows[0]["pontos"] if rows else 0
+        novo    = atual + quantidade
+
         await database.db_insert("ranking",
-            {"user_id": user_id, "id_servidor": guild_id, "nome": nome, "pontos": atual + quantidade},
+            {"user_id": user_id, "id_servidor": guild_id, "nome": nome, "pontos": novo},
             upsert=True)
+
         sinal = "+" if quantidade > 0 else ""
-        await ctx.send((await t(guild_id, "pts_ok")).format(sinal=sinal, qtd=quantidade, nome=nome))
-        await atualizar_hall_da_fama(bot, ctx.guild)
+        await interaction.response.send_message(
+            (await t(guild_id, "pts_ok")).format(sinal=sinal, qtd=quantidade, nome=nome),
+            ephemeral=True)
+        await atualizar_hall_da_fama(bot, interaction.guild)
 
-    @ajustar_pontos.error
-    async def ajustar_pontos_error(ctx, error):
-        if isinstance(error, commands.MissingPermissions):
-            await ctx.send("🔒 Você precisa ser **Administrador** do servidor para usar este comando.", delete_after=10)
-        elif isinstance(error, commands.MissingRequiredArgument):
-            await ctx.send("❌ Uso correto: `r!set-pts @usuário <quantidade>`\nEx: `r!set-pts @João +10` ou `r!set-pts @João -5`", delete_after=15)
-        elif isinstance(error, commands.BadArgument):
-            await ctx.send("❌ Membro não encontrado. Mencione um usuário válido do servidor.", delete_after=10)
+    @set_pts.error
+    async def set_pts_error(interaction: discord.Interaction, error):
+        if isinstance(error, app_commands.errors.MissingPermissions):
+            await interaction.response.send_message(
+                "🔒 Você precisa ser **Administrador** para usar este comando.", ephemeral=True)
 
-    @bot.command(name="resetar")
-    @commands.has_permissions(administrator=True)
-    async def resetar(ctx):
-        guild_id = str(ctx.guild.id)
+    # ── /resetar (slash Pro) ──────────────────────────────────────────────────
+
+    @bot.tree.command(
+        name="resetar",
+        description="Apaga a pontuação de todos no Hall da Fama do servidor (Pro)"
+    )
+    @app_commands.checks.has_permissions(administrator=True)
+    async def resetar(interaction: discord.Interaction):
+        guild_id = str(interaction.guild_id)
+
         if not await verificar_premium(guild_id):
-            await ctx.send("👑 Este comando é exclusivo do **Rogerinho Pro**!\nVeja os planos em: https://rogerinho-bot.vercel.app/#precos")
+            await interaction.response.send_message(
+                "👑 `/resetar` é exclusivo do **Rogerinho Pro**!\n"
+                "Veja os planos em: https://rogerinho-bot.vercel.app/#precos",
+                ephemeral=True)
             return
-        await database.db_delete("ranking", {"id_servidor": guild_id})
-        await ctx.send(await t(guild_id, "rank_resetado"))
-        await atualizar_hall_da_fama(bot, ctx.guild)
+
+        # Confirmação com botão antes de resetar
+        embed = discord.Embed(
+            title="⚠️ Confirmar reset",
+            description=(
+                "Isso vai **apagar a pontuação de todos** no Hall da Fama.\n"
+                "Essa ação **não pode ser desfeita**.\n\nTem certeza?"
+            ),
+            color=0xFF4444
+        )
+
+        class ConfirmarView(discord.ui.View):
+            def __init__(self):
+                super().__init__(timeout=30)
+                self.confirmado = False
+
+            @discord.ui.button(label="Sim, resetar", style=discord.ButtonStyle.danger)
+            async def confirmar(self, inter: discord.Interaction, button: discord.ui.Button):
+                self.confirmado = True
+                await database.db_delete("ranking", {"id_servidor": guild_id})
+                await atualizar_hall_da_fama(bot, inter.guild)
+                await inter.response.edit_message(
+                    content="✅ Pontuação resetada com sucesso!",
+                    embed=None, view=None)
+                self.stop()
+
+            @discord.ui.button(label="Cancelar", style=discord.ButtonStyle.secondary)
+            async def cancelar(self, inter: discord.Interaction, button: discord.ui.Button):
+                await inter.response.edit_message(
+                    content="❌ Reset cancelado.", embed=None, view=None)
+                self.stop()
+
+        view = ConfirmarView()
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
     @resetar.error
-    async def resetar_error(ctx, error):
-        if isinstance(error, commands.MissingPermissions):
-            await ctx.send("🔒 Você precisa ser **Administrador** do servidor para usar este comando.", delete_after=10)
+    async def resetar_error(interaction: discord.Interaction, error):
+        if isinstance(error, app_commands.errors.MissingPermissions):
+            await interaction.response.send_message(
+                "🔒 Você precisa ser **Administrador** para usar este comando.", ephemeral=True)

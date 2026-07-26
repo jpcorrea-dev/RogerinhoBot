@@ -64,12 +64,12 @@ TEXTOS = {
 
         "ajuda_premium_nome": "👑 Rogerinho Pro (Premium)",
         "ajuda_premium_valor": (
-        "`/skin-loja` - Altera o visual da loja.\n"
-        "`/config-gartic ativar` - Ativa contagem Gartic.\n"
-        "`/config-gartic canal` - Define canal do Gartic.\n"
-        "`/config-gartic desativar` - Desativa contagem Gartic.\n"
-        "`r!set-pts @nome valor` - Dá ou tira pontos.\n"
-        "`r!resetar` - Apaga a pontuação de todos no hall."
+        "`/gartic ativar` - Ativa contagem de pontos do Gartic.\n"
+        "`/gartic desativar` - Desativa contagem do Gartic.\n"
+        "`/gartic canal` - Define o canal monitorado.\n"
+        "`/set-pts @nome valor` - Dá ou tira pontos no Hall.\n"
+        "`/resetar` - Apaga a pontuação de todos no hall.\n"
+        "`/config steam canal` - Define canal de conquistas Steam."
         ),
         
         "ajuda_rodape": "Solicitado por {nome}",
@@ -215,12 +215,12 @@ TEXTOS = {
 
         "ajuda_premium_nome": "👑 Rogerinho Pro (Premium)",
         "ajuda_premium_valor": (
-        "`/skin-loja` - Change shop appearance.\n"
-        "`/config-gartic activate` - Enable Gartic scoring.\n"
-        "`/config-gartic channel` - Set Gartic monitor channel.\n"
-        "`/config-gartic deactivate` - Disable Gartic scoring.\n"
-        "`r!set-pts @name value` - Add or remove points.\n"
-        "`r!reset` - Clear all scores."
+        "`/gartic ativar` - Enable Gartic scoring.\n"
+        "`/gartic desativar` - Disable Gartic scoring.\n"
+        "`/gartic canal` - Set monitored channel.\n"
+        "`/set-pts @name value` - Give or remove Hall points.\n"
+        "`/resetar` - Reset everyone's score in the hall.\n"
+        "`/config steam canal` - Set Steam achievements channel."
         ),
         
         "ajuda_rodape": "Requested by {nome}",
