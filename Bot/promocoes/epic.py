@@ -7,6 +7,7 @@ from discord.ui import View, Button
 import database
 from i18n import t, obter_idioma
 from config import VERSAO
+from promocoes.limpeza import limpar_epic_por_lista
 
 def registrar_tasks(bot):
 
@@ -92,7 +93,17 @@ def registrar_tasks(bot):
                 async with session.get(url) as r:
                     dados_api = await r.json()
                     jogos = dados_api['data']['Catalog']['searchStore']['elements']
-            
+
+            if not especifico_canal:
+                # Remove da tabela `promos` os jogos Epic que já saíram do
+                # catálogo grátis atual, pra tabela não crescer toda semana.
+                try:
+                    removidos = await limpar_epic_por_lista(jogos)
+                    if removidos:
+                        print(f"🧹 Epic: {removidos} promoções expiradas removidas de 'promos'.")
+                except Exception as e:
+                    print(f"⚠️ Erro limpeza automática Epic: {e}")
+
             if especifico_canal:
                 gid = str(especifico_canal.guild.id)
                 cfg = await database.get_config(gid)

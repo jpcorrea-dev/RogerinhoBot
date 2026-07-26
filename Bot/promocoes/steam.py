@@ -199,9 +199,12 @@ def registrar_tasks(bot):
                                 print(f"⚠️ Steam: sem permissão no canal {cid} (guild {guild_id}) — configure permissões do bot.")
                             except Exception as e:
                                 print(f"❌ Steam: erro ao enviar fim de promo no canal {cid}: {e}")
-                        await database.db_update("promos",
-                            {"id_jogo": id_jogo_str, "guild_id": guild_id},
-                            {"preco_visto": float(preco_novo_centavos)})
+                        # Promoção acabou: remove a linha em vez de só atualizar.
+                        # Se o jogo entrar em promoção de novo no futuro, é tratado
+                        # como uma nova promoção — e a tabela `promos` para de
+                        # crescer sem limite com jogos que já saíram de oferta.
+                        await database.db_delete("promos",
+                            {"id_jogo": id_jogo_str, "guild_id": guild_id})
         except Exception as e:
             print(f"❌ Erro processar_promos: {e}")
 

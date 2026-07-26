@@ -4,6 +4,7 @@ import aiohttp
 import database
 from i18n import t
 from eventos.boas_vindas_canvas import gerar_boas_vindas_canvas
+from promocoes.limpeza import limpar_promos_de_guild
 
 async def _buscar_avatar(url: str) -> bytes:
     """Baixa o avatar do membro como bytes."""
@@ -38,6 +39,12 @@ def registrar(bot):
     async def on_guild_remove(guild):
         guild_id = str(guild.id)
         print(f"⚠️ Bot removido do servidor: {guild.name} ({guild_id})", flush=True)
+        try:
+            removidos = await limpar_promos_de_guild(guild_id)
+            if removidos:
+                print(f"🧹 {removidos} entradas de 'promos' removidas (guild {guild_id} saiu).")
+        except Exception as e:
+            print(f"Erro ao limpar promos da guild removida: {e}")
 
     @bot.event
     async def on_guild_channel_delete(channel):

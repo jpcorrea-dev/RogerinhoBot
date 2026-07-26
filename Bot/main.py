@@ -44,6 +44,7 @@ from minigames.termo.termo import registrar as registrar_termo
 from minigames.truco.jogo import iniciar_truco, LobbyTrucoView, criar_embed_lobby_truco
 from economia.moedas import adicionar_coins, COINS_MINIGAME, get_ou_criar_carteira, get_ou_criar_perfil_servidor
 from economia.premium import ativar_premium
+from promocoes.limpeza import limpar_tabela_promos
 
 stripe.api_key = os.getenv("STRIPE_API_KEY")
 
@@ -361,6 +362,27 @@ async def comando_ativar_premium(ctx, guild_id: str = None, dias: int = 30):
         await ctx.send(f"✅ **Premium Ativado!**\nServidor: `{alvo_id}`\nDuração: `{dias} dias`.")
     except Exception as e:
         await ctx.send(f"❌ Erro ao ativar: {e}")
+
+@bot.command(name="limpar-promos")
+@commands.is_owner()
+async def comando_limpar_promos(ctx):
+    """Limpeza pontual da tabela `promos`: remove entradas de servidores que
+    saíram do bot, promoções Steam já encerradas e jogos grátis da Epic que
+    já saíram do catálogo atual. Rode isso 1x para zerar o acúmulo antigo —
+    daqui pra frente a tabela se mantém limpa sozinha."""
+    await ctx.send("🧹 Iniciando limpeza da tabela `promos`... isso pode levar alguns minutos.")
+    try:
+        removidos_guild, removidos_steam, removidos_epic = await limpar_tabela_promos(bot)
+        total = removidos_guild + removidos_steam + removidos_epic
+        await ctx.send(
+            "✅ **Limpeza concluída!**\n"
+            f"- Servidores que saíram: `{removidos_guild}` removidas\n"
+            f"- Promoções Steam encerradas: `{removidos_steam}` removidas\n"
+            f"- Jogos grátis Epic expirados: `{removidos_epic}` removidos\n"
+            f"- **Total: `{total}` linhas removidas**"
+        )
+    except Exception as e:
+        await ctx.send(f"❌ Erro durante a limpeza: {e}")
 
 @bot.command(name="servidores")
 @commands.is_owner()
