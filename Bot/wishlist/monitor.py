@@ -3,9 +3,11 @@ import aiohttp
 import discord
 from discord.ext import tasks
 import database
+from economia.premium import verificar_premium
 
-STEAM_KEY      = os.getenv("STEAM_API_KEY", "")
-CHECK_INTERVAL = 30   # minutos
+STEAM_KEY           = os.getenv("STEAM_API_KEY", "")
+CHECK_INTERVAL_FREE = 30   # minutos — plano grátis
+CHECK_INTERVAL_PRO  =  5   # minutos — Rogerinho Pro
 
 
 # ── Steam: verifica se app está em promoção ───────────────────────────────────
@@ -177,10 +179,9 @@ def _embed_promo(jogo: dict, membro: discord.Member) -> discord.Embed:
 
 def registrar_task(bot):
 
-    @tasks.loop(minutes=CHECK_INTERVAL)
+    @tasks.loop(minutes=CHECK_INTERVAL_PRO)   # roda a cada 5 min; filtra grátis internamente
     async def monitorar_wishlist():
         try:
-            # Busca todos os itens ainda não notificados
             todos = await database.db_select("wishlist", {"notificado": False})
         except Exception as e:
             print(f"[WISHLIST] Erro ao buscar itens: {e}")
@@ -189,9 +190,11 @@ def registrar_task(bot):
         if not todos:
             return
 
-        # Carrega promos Epic uma vez (evita N chamadas à API)
-        promos_epic  = await _promos_epic()
-        epic_nomes   = {p["nome"].lower(): p for p in promos_epic}
+        import time as _time
+        agora_min = int(_time.time()) // 60   # minuto atual
+
+        promos_epic = await _promos_epic()
+        epic_nomes  = {p["nome"].lower(): p for p in promos_epic}
 
         for item in todos:
             user_id   = item.get("user_id")
@@ -200,6 +203,11 @@ def registrar_task(bot):
             plat      = item.get("plataforma", "steam")
             app_id    = item.get("app_id")
             item_id   = item.get("id")
+
+            # Pro: verifica a cada 5 min. Grátis: só nos ciclos múltiplos de 30 min
+            is_pro = await verificar_premium(guild_id) if guild_id else False
+            if not is_pro and (agora_min % CHECK_INTERVAL_FREE != 0):
+                continue
 
             promo = None
 

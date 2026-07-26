@@ -6,9 +6,11 @@ import discord
 from discord.ext import tasks
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import database
+from economia.premium import verificar_premium
 
-STEAM_KEY      = os.getenv("STEAM_API_KEY", "")
-CHECK_INTERVAL = 15   # minutos
+STEAM_KEY           = os.getenv("STEAM_API_KEY", "")
+CHECK_INTERVAL_PRO  =  5   # minutos — Rogerinho Pro
+CHECK_INTERVAL_FREE = 15   # minutos — plano grátis
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -247,7 +249,7 @@ async def buscar_icone_conquista(app_id: int, apiname: str) -> str:
 
 def registrar_task(bot):
 
-    @tasks.loop(minutes=CHECK_INTERVAL)
+    @tasks.loop(minutes=CHECK_INTERVAL_PRO)   # roda a cada 5 min; filtra grátis internamente
     async def monitorar_conquistas():
         if not STEAM_KEY:
             return
@@ -258,14 +260,21 @@ def registrar_task(bot):
             print(f"[STEAM CONQUISTAS] Erro ao buscar perfis: {e}")
             return
 
+        agora_min = int(time.time()) // 60
+
         for row in perfis:
             user_id            = row.get("user_id")
-            guild_id           = row.get("guild_id")       # ← agora vem do banco
+            guild_id           = row.get("guild_id")
             steam_id           = row.get("steam_id")
             ultima_verificacao = int(row.get("ultima_verificacao") or 0)
             ultima_conquista   = row.get("ultima_conquista_id") or ""
 
             if not steam_id or not guild_id:
+                continue
+
+            # Pro: verifica a cada 5 min. Grátis: só nos ciclos múltiplos de 15 min
+            is_pro = await verificar_premium(guild_id)
+            if not is_pro and (agora_min % CHECK_INTERVAL_FREE != 0):
                 continue
 
             # ── Busca somente o servidor onde a conta foi conectada ───────────
