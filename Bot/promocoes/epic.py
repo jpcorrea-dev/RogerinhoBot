@@ -8,10 +8,11 @@ import database
 from i18n import t, obter_idioma
 from config import VERSAO
 from promocoes.limpeza import limpar_epic_por_lista
+from promocoes.config_helpers import resolver_canais_e_cargos
 
 def registrar_tasks(bot):
 
-    async def processar_epic(guild_id, canais_ids, jogos, cargo_id=None):
+    async def processar_epic(guild_id, canais_ids, jogos, cargos_ids=None):
         try:
             for jogo in jogos:
                 id_jogo_str  = str(jogo['id'])
@@ -69,7 +70,7 @@ def registrar_tasks(bot):
                     if not canal:
                         continue
                     try:
-                        mencao = f"<@&{cargo_id}>" if cargo_id else None
+                        mencao = " ".join(f"<@&{cid}>" for cid in (cargos_ids or []) if cid) or None
                         await canal.send(content=mencao, embed=embed, view=view)
                         await asyncio.sleep(1)
                     except discord.Forbidden:
@@ -106,14 +107,17 @@ def registrar_tasks(bot):
 
             if especifico_canal:
                 gid = str(especifico_canal.guild.id)
-                cfg = await database.get_config(gid)
-                cargo = cfg.get("cargo_ping_epic") if cfg else None
-                tarefas.append(processar_epic(gid, [especifico_canal.id], jogos, cargo_id=cargo))
+                cfg = await database.get_config(gid) or {}
+                cargos = cfg.get("cargos_ping_epic") or ([cfg["cargo_ping_epic"]] if cfg.get("cargo_ping_epic") else [])
+                tarefas.append(processar_epic(gid, [especifico_canal.id], jogos, cargos_ids=cargos))
             else:
                 rows = await database.db_select("config_canais")
                 for row in rows:
-                    if row.get("canal_epic") and row.get("epic_ativo", True) != False:
-                        tarefas.append(processar_epic(row["guild_id"], [int(row["canal_epic"])], jogos, cargo_id=row.get("cargo_ping_epic")))
+                    tem_canal = row.get("canal_epic") or row.get("canais_epic")
+                    if tem_canal and row.get("epic_ativo", True) != False:
+                        canais_ids, cargos_ids, _ = await resolver_canais_e_cargos(row, "epic")
+                        if canais_ids:
+                            tarefas.append(processar_epic(row["guild_id"], canais_ids, jogos, cargos_ids=cargos_ids))
             if tarefas:
                 await asyncio.gather(*tarefas, return_exceptions=True)
         except Exception as e:

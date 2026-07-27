@@ -6,6 +6,7 @@ from discord.ui import View, Button
 import database
 from i18n import t
 from config import VERSAO
+from promocoes.config_helpers import resolver_canais_e_cargos
 
 def registrar_tasks(bot):
 
@@ -77,7 +78,8 @@ def registrar_tasks(bot):
                                 "id": int(id_app), "name": data.get("name",""),
                                 "final_price": 0, "original_price": 0,
                                 "discount_percent": 100,
-                                "header_image": data.get("header_image","")
+                                "header_image": data.get("header_image",""),
+                                "generos": generos
                             }
                         continue
                     if price.get("discount_percent", 0) > 0:
@@ -86,7 +88,8 @@ def registrar_tasks(bot):
                             "final_price": price.get("final", 0),
                             "original_price": price.get("initial", 0),
                             "discount_percent": price.get("discount_percent", 0),
-                            "header_image": data.get("header_image","")
+                            "header_image": data.get("header_image",""),
+                            "generos": generos
                         }
                 await asyncio.sleep(0.3)
             except Exception as e:
@@ -108,7 +111,7 @@ def registrar_tasks(bot):
                 await asyncio.sleep(1)
         return list(jogos_busca.values())
 
-    async def enviar_card_jogo(canal, jogo, guild_id, cargo_id=None):
+    async def enviar_card_jogo(canal, jogo, guild_id, cargos_ids=None):
         nome   = jogo.get("name", "Jogo Desconhecido")
         id_app = jogo.get("id")
         link   = f"https://store.steampowered.com/app/{id_app}"
@@ -135,14 +138,16 @@ def registrar_tasks(bot):
         if imagem: embed.set_image(url=imagem)
         embed.set_footer(text=f"Rogerinho Econômico -- {VERSAO}", icon_url=bot.user.display_avatar.url)
         
-        mencao = f"<@&{cargo_id}>" if cargo_id else None
+        mencao = " ".join(f"<@&{cid}>" for cid in (cargos_ids or []) if cid) or None
         content_final = " ".join(filter(None, [mencao, conteudo])) or None
         await canal.send(content=content_final, embed=embed, view=view)
         await asyncio.sleep(0.5)
 
-    async def processar_promos(guild_id, canais_ids, cargo_id=None):
+    async def processar_promos(guild_id, canais_ids, cargos_ids=None, generos_permitidos=None):
         try:
             jogos = await buscar_todos_jogos_em_promo()
+            if generos_permitidos:
+                jogos = [j for j in jogos if set(j.get("generos", [])) & set(generos_permitidos)]
             print(f"🎮 Steam: {len(jogos)} jogos para guild {guild_id}")
             for jogo in jogos:
                 id_app = jogo.get("id")
@@ -157,7 +162,7 @@ def registrar_tasks(bot):
                         if not canal:
                             continue
                         try:
-                            await enviar_card_jogo(canal, jogo, guild_id, cargo_id=cargo_id)
+                            await enviar_card_jogo(canal, jogo, guild_id, cargos_ids=cargos_ids)
                         except discord.Forbidden:
                             print(f"⚠️ Steam: sem permissão no canal {cid} (guild {guild_id}) — configure permissões do bot.")
                         except Exception as e:
@@ -174,7 +179,7 @@ def registrar_tasks(bot):
                             if not canal:
                                 continue
                             try:
-                                await enviar_card_jogo(canal, jogo, guild_id, cargo_id=cargo_id)
+                                await enviar_card_jogo(canal, jogo, guild_id, cargos_ids=cargos_ids)
                             except discord.Forbidden:
                                 print(f"⚠️ Steam: sem permissão no canal {cid} (guild {guild_id}) — configure permissões do bot.")
                             except Exception as e:
@@ -213,14 +218,18 @@ def registrar_tasks(bot):
         tarefas = [] # Correção crucial: definida aqui fora
         if especifico_canal:
             gid = str(especifico_canal.guild.id)
-            cfg = await database.get_config(gid)
-            cargo = cfg.get("cargo_ping_steam") if cfg else None
-            tarefas.append(processar_promos(gid, [especifico_canal.id], cargo_id=cargo))
+            cfg = await database.get_config(gid) or {}
+            cargos = cfg.get("cargos_ping_steam") or ([cfg["cargo_ping_steam"]] if cfg.get("cargo_ping_steam") else [])
+            tarefas.append(processar_promos(gid, [especifico_canal.id], cargos_ids=cargos))
         else:
             rows = await database.db_select("config_canais")
             for row in rows:
-                if row.get("canal_steam") and row.get("steam_ativo", True) != False:
-                    tarefas.append(processar_promos(row["guild_id"], [int(row["canal_steam"])], cargo_id=row.get("cargo_ping_steam")))
+                tem_canal = row.get("canal_steam") or row.get("canais_steam")
+                if tem_canal and row.get("steam_ativo", True) != False:
+                    canais_ids, cargos_ids, generos = await resolver_canais_e_cargos(row, "steam")
+                    if canais_ids:
+                        tarefas.append(processar_promos(row["guild_id"], canais_ids,
+                            cargos_ids=cargos_ids, generos_permitidos=generos))
         if tarefas:
             await asyncio.gather(*tarefas, return_exceptions=True)
 
