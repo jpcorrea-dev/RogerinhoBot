@@ -7,6 +7,7 @@ import database
 from i18n import t
 from config import VERSAO
 from promocoes.config_helpers import resolver_canais_e_cargos
+from logs import logar_evento
 
 def registrar_tasks(bot):
 
@@ -45,7 +46,7 @@ def registrar_tasks(bot):
     async def buscar_precos_lote(session, ids_lote):
         jogos = {}
         for id_app in ids_lote:
-            url = f"https://store.steampowered.com/api/appdetails?appids={id_app}&cc=br&l=brazilian&filters=price_overview,basic,content_descriptors"
+            url = f"https://store.steampowered.com/api/appdetails?appids={id_app}&cc=br&l=brazilian&filters=price_overview,basic,content_descriptors,genres"
             try:
                 async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as resp:
                     dados = await resp.json(content_type=None)
@@ -165,6 +166,8 @@ def registrar_tasks(bot):
                             await enviar_card_jogo(canal, jogo, guild_id, cargos_ids=cargos_ids)
                         except discord.Forbidden:
                             print(f"⚠️ Steam: sem permissão no canal {cid} (guild {guild_id}) — configure permissões do bot.")
+                            await logar_evento(bot, guild_id, "❌ Erro na promoção Steam",
+                                f"Sem permissão pra enviar mensagem em <#{cid}>. Verifique as permissões do bot nesse canal.")
                         except Exception as e:
                             print(f"❌ Steam: erro ao enviar card no canal {cid}: {e}")
                     await database.db_insert("promos", {
@@ -182,6 +185,8 @@ def registrar_tasks(bot):
                                 await enviar_card_jogo(canal, jogo, guild_id, cargos_ids=cargos_ids)
                             except discord.Forbidden:
                                 print(f"⚠️ Steam: sem permissão no canal {cid} (guild {guild_id}) — configure permissões do bot.")
+                                await logar_evento(bot, guild_id, "❌ Erro na promoção Steam",
+                                    f"Sem permissão pra enviar mensagem em <#{cid}>. Verifique as permissões do bot nesse canal.")
                             except Exception as e:
                                 print(f"❌ Steam: erro ao enviar card no canal {cid}: {e}")
                         await database.db_update("promos",
@@ -202,6 +207,8 @@ def registrar_tasks(bot):
                                 await canal.send(embed=embed_fim)
                             except discord.Forbidden:
                                 print(f"⚠️ Steam: sem permissão no canal {cid} (guild {guild_id}) — configure permissões do bot.")
+                                await logar_evento(bot, guild_id, "❌ Erro na promoção Steam",
+                                    f"Sem permissão pra enviar mensagem em <#{cid}>. Verifique as permissões do bot nesse canal.")
                             except Exception as e:
                                 print(f"❌ Steam: erro ao enviar fim de promo no canal {cid}: {e}")
                         # Promoção acabou: remove a linha em vez de só atualizar.

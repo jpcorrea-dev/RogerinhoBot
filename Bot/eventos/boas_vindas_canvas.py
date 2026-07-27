@@ -15,6 +15,47 @@ CINZA_CLARO   = (225, 230, 245)
 
 W, H = 800, 400
 
+# ── Layouts prontos (customização Pro) ────────────────────────────────────────
+# Cada preset define posição/âncora do avatar, título e nome.
+# anchor no Pillow: "mt" = centralizado horiz., topo vert. | "lt" = esquerda, topo.
+LAYOUTS = {
+    "classico": {
+        "avatar": (W // 2, 125, 80),
+        "titulo": (W // 2, 235, "mt", 720),
+        "nome":   (W // 2, 305, "mt", 720),
+    },
+    "lado_a_lado": {
+        "avatar": (150, 200, 90),
+        "titulo": (280, 150, "lt", 500),
+        "nome":   (280, 225, "lt", 500),
+    },
+    "compacto": {
+        "avatar": (W // 2, 95, 55),
+        "titulo": (W // 2, 175, "mt", 720),
+        "nome":   (W // 2, 225, "mt", 720),
+    },
+}
+
+
+def _ajustar_fonte_e_texto(draw, texto, tamanho_inicial, largura_max, fonte_loader, tamanho_minimo=18):
+    """Encolhe a fonte progressivamente até o texto caber em largura_max. Se
+    mesmo no tamanho mínimo ainda não couber (texto extremamente longo/largo),
+    corta com reticências — garante que nunca vaza pra fora do canvas."""
+    tamanho = tamanho_inicial
+    fonte = fonte_loader(tamanho)
+    while tamanho > tamanho_minimo and draw.textbbox((0, 0), texto, font=fonte)[2] > largura_max:
+        tamanho -= 2
+        fonte = fonte_loader(tamanho)
+
+    texto_final = texto
+    while draw.textbbox((0, 0), texto_final, font=fonte)[2] > largura_max and len(texto_final) > 1:
+        texto_final = texto_final[:-1].rstrip()
+        candidato = texto_final + "…"
+        if draw.textbbox((0, 0), candidato, font=fonte)[2] <= largura_max:
+            texto_final = candidato
+            break
+    return fonte, texto_final
+
 
 def carregar_fonte(tamanho):
     nomes = ["BebasNeue-Regular.ttf", "Jersey10-Regular.ttf"]
@@ -27,6 +68,39 @@ def carregar_fonte(tamanho):
         return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", tamanho)
     except Exception:
         return ImageFont.load_default()
+
+
+# ── Fontes de título selecionáveis (customização Pro) ─────────────────────────
+FONTES_TITULO = {
+    "impacto":  "DejaVuSans-Bold.ttf",         # padrão atual — grosso e robusto
+    "classica": "DejaVuSans.ttf",               # mais fina e elegante
+    "bebas":    "BebasNeue-Regular.ttf",        # condensada, estilo pôster
+    "retro":    "Jersey10-Regular.ttf",         # estilo pixelado retrô
+    "billo":    "BILLO___.TTF",                 # grafite/urbana
+    "agua":     "Blue Water.otf",               # gotejante, estilo aquático
+    "guerreiro":"Fighting Spirit 2 bold.otf",   # estilo action/fighting game
+}
+
+
+def carregar_fonte_titulo(tamanho, chave: str = None):
+    """Carrega a fonte do título com base na chave escolhida no painel.
+    Chave inválida/ausente cai no padrão ('impacto')."""
+    nome_arquivo = FONTES_TITULO.get(chave) or FONTES_TITULO["impacto"]
+    caminho = os.path.join(BASE_DIR, "fontes", nome_arquivo)
+    try:
+        return ImageFont.truetype(caminho, tamanho)
+    except Exception:
+        return carregar_fonte_nome(tamanho)
+
+
+def _hex_para_rgb(hex_str: str, padrao=(255, 255, 255)):
+    try:
+        h = hex_str.lstrip("#")
+        if len(h) != 6:
+            return padrao
+        return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
+    except Exception:
+        return padrao
 
 
 def carregar_fonte_nome(tamanho):
@@ -176,10 +250,15 @@ async def gerar_boas_vindas_canvas(
     total_membros: int,
     entrada: bool = True,
     fundo_url: str = None,
+    layout: str = None,
+    fonte_titulo: str = None,
+    cor_titulo: str = None,
 ) -> io.BytesIO:
 
     cor_acento = AZUL_DISCORD if entrada else VERMELHO_SAIDA
     cor_anel   = AZUL_DISCORD if entrada else VERMELHO_SAIDA
+    layout_cfg = LAYOUTS.get(layout) or LAYOUTS["classico"]
+    cor_titulo_rgb = _hex_para_rgb(cor_titulo) if cor_titulo else BRANCO
 
     img = Image.new("RGBA", (W, H), AZUL_ESCURO)
 
@@ -191,29 +270,33 @@ async def gerar_boas_vindas_canvas(
         desenhar_fundo_padrao(img, cor_acento)
 
     draw = ImageDraw.Draw(img)
-    centro_x = W // 2
-    
-    # 2. Desenha o Avatar (Aumentado de raio 65 para 80 e posicionado perfeitamente)
-    avatar_y = 125
-    desenhar_avatar(img, avatar_bytes, cx=centro_x, cy=avatar_y, raio=80, cor_anel=cor_anel)
 
-    # 3. Fontes com tamanho maior e mais "encorpadas" (Bold)
-    f_titulo = carregar_fonte_nome(56)  # Fonte larga e robusta igual ao bot Koya
-    f_nome   = carregar_fonte_nome(36)  # Nickname destacado
+    # 2. Desenha o Avatar (posição/raio conforme o layout escolhido)
+    ax, ay, araio = layout_cfg["avatar"]
+    desenhar_avatar(img, avatar_bytes, cx=ax, cy=ay, raio=araio, cor_anel=cor_anel)
+
+    # 3. Fontes — título customizável (Pro), nome sempre no padrão robusto.
+    #    Tamanho auto-encolhe se o texto não couber na largura do layout.
+    tamanho_titulo_base = 56 if (layout == "classico" or layout is None) else 48
+    tamanho_nome_base   = 36 if (layout == "classico" or layout is None) else 30
 
     if entrada:
         texto_titulo = "BEM-VINDO !!"
     else:
         texto_titulo = "ATÉ LOGO"
 
-    # 4. Posicionamento com espaçamento equilibrado e respiro nas bordas
+    # 4. Posicionamento conforme o layout
     nome_limpo = limpar_texto(nome)[:25]
-    
-    # Título principal ("WELCOME")
-    texto_sombra(draw, (centro_x, 235), texto_titulo, f_titulo, BRANCO, anchor="mt")
-    
-    # Nickname do membro logo abaixo
-    texto_sombra(draw, (centro_x, 305), nome_limpo, f_nome, CINZA_CLARO, anchor="mt")
+
+    tx, ty, anchor_t, lmax_t = layout_cfg["titulo"]
+    f_titulo, texto_titulo = _ajustar_fonte_e_texto(draw, texto_titulo, tamanho_titulo_base, lmax_t,
+                               lambda t: carregar_fonte_titulo(t, fonte_titulo))
+    texto_sombra(draw, (tx, ty), texto_titulo, f_titulo, cor_titulo_rgb, anchor=anchor_t)
+
+    nx, ny, anchor_n, lmax_n = layout_cfg["nome"]
+    f_nome, nome_limpo = _ajustar_fonte_e_texto(draw, nome_limpo, tamanho_nome_base, lmax_n,
+                             lambda t: carregar_fonte_nome(t))
+    texto_sombra(draw, (nx, ny), nome_limpo, f_nome, CINZA_CLARO, anchor=anchor_n)
 
     # 5. Acabamento sutil nas bordas
     ImageDraw.Draw(img).rounded_rectangle(

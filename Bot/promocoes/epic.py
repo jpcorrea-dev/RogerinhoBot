@@ -9,6 +9,7 @@ from i18n import t, obter_idioma
 from config import VERSAO
 from promocoes.limpeza import limpar_epic_por_lista
 from promocoes.config_helpers import resolver_canais_e_cargos
+from logs import logar_evento
 
 def registrar_tasks(bot):
 
@@ -75,6 +76,8 @@ def registrar_tasks(bot):
                         await asyncio.sleep(1)
                     except discord.Forbidden:
                         print(f"⚠️ Epic: sem permissão no canal {cid} (guild {guild_id}) — configure permissões do bot.")
+                        await logar_evento(bot, guild_id, "❌ Erro na promoção Epic",
+                            f"Sem permissão pra enviar mensagem em <#{cid}>. Verifique as permissões do bot nesse canal.")
                     except Exception as e:
                         print(f"❌ Epic: erro ao enviar no canal {cid}: {e}")
                 
