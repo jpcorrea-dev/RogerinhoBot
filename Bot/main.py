@@ -196,28 +196,6 @@ async def premium(interaction: discord.Interaction):
             ephemeral=True
         )
 
-# ── Task: expirar cargos temporários ─────────────────────────────────────────
-@tasks.loop(minutes=10)
-async def check_itens_expirados():
-    import time
-    try:
-        rows = await database.db_select("itens_ativos")
-        agora = int(time.time())
-        for row in rows:
-            if int(row["expira_em"]) <= agora:
-                if row["tipo"] == "cargo":
-                    try:
-                        guild  = bot.get_guild(int(row["guild_id"]))
-                        membro = guild.get_member(int(row["user_id"])) if guild else None
-                        cargo  = guild.get_role(int(row["valor"])) if guild else None
-                        if membro and cargo:
-                            await membro.remove_roles(cargo)
-                    except Exception as e:
-                        print(f"Erro remover cargo: {e}")
-                await database.db_delete("itens_ativos", {"id": row["id"]})
-    except Exception as e:
-        print(f"Erro check_itens_expirados: {e}")
-
 
 # ── Slash: /idioma ────────────────────────────────────────────────────────────
 @bot.tree.command(name="idioma", description="Configura o idioma do bot no servidor")
@@ -402,7 +380,6 @@ async def on_ready():
     if not bot.verificar_promos_pagas.is_running():       bot.verificar_promos_pagas.start()
     if not bot.verificar_epic_gratis.is_running():        bot.verificar_epic_gratis.start()
     if not limpar_partidas.is_running():                  limpar_partidas.start()
-    if not check_itens_expirados.is_running():            check_itens_expirados.start()
     if not bot.monitorar_conquistas.is_running():         bot.monitorar_conquistas.start()
     if not bot.monitorar_wishlist.is_running():           bot.monitorar_wishlist.start()
     await bot.change_presence(activity=discord.Game(name=f"r!ajuda || {VERSAO}"))
