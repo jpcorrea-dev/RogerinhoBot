@@ -38,7 +38,6 @@ import promocoes.comandos as promo_cmds
 import eventos.gartic     as ev_gartic
 import eventos.servidor   as ev_servidor
 import comandos.config_gartic as cmd_gartic
-from economia.loja_canvas import carregar_skins_essenciais
 from minigames.impostor.jogo import iniciar_jogo, LobbyView, criar_embed_lobby
 from minigames.termo.termo import registrar as registrar_termo
 from minigames.truco.jogo import iniciar_truco, LobbyTrucoView, criar_embed_lobby_truco
@@ -376,7 +375,6 @@ async def on_ready():
     await database.init_db()
     print(f"✅ Rogerinho Online {VERSAO}")
     print(f"WEBHOOK_SECRET carregado: {os.getenv('STRIPE_WEBHOOK_SECRET')[:8]}...", flush=True)
-    carregar_skins_essenciais() 
     if not bot.verificar_promos_pagas.is_running():       bot.verificar_promos_pagas.start()
     if not bot.verificar_epic_gratis.is_running():        bot.verificar_epic_gratis.start()
     if not limpar_partidas.is_running():                  limpar_partidas.start()
