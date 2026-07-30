@@ -144,9 +144,9 @@ def registrar_tasks(bot):
         await canal.send(content=content_final, embed=embed, view=view)
         await asyncio.sleep(0.5)
 
-    async def processar_promos(guild_id, canais_ids, cargos_ids=None, generos_permitidos=None):
+    async def processar_promos(guild_id, canais_ids, jogos_todos, cargos_ids=None, generos_permitidos=None):
         try:
-            jogos = await buscar_todos_jogos_em_promo()
+            jogos = jogos_todos
             if generos_permitidos:
                 jogos = [j for j in jogos if set(j.get("generos", [])) & set(generos_permitidos)]
             print(f"🎮 Steam: {len(jogos)} jogos para guild {guild_id}")
@@ -227,15 +227,17 @@ def registrar_tasks(bot):
             gid = str(especifico_canal.guild.id)
             cfg = await database.get_config(gid) or {}
             cargos = cfg.get("cargos_ping_steam") or ([cfg["cargo_ping_steam"]] if cfg.get("cargo_ping_steam") else [])
-            tarefas.append(processar_promos(gid, [especifico_canal.id], cargos_ids=cargos))
+            jogos = await buscar_todos_jogos_em_promo()
+            tarefas.append(processar_promos(gid, [especifico_canal.id], jogos, cargos_ids=cargos))
         else:
+            jogos = await buscar_todos_jogos_em_promo()
             rows = await database.db_select("config_canais")
             for row in rows:
                 tem_canal = row.get("canal_steam") or row.get("canais_steam")
                 if tem_canal and row.get("steam_ativo", True) != False:
                     canais_ids, cargos_ids, generos = await resolver_canais_e_cargos(row, "steam")
                     if canais_ids:
-                        tarefas.append(processar_promos(row["guild_id"], canais_ids,
+                        tarefas.append(processar_promos(row["guild_id"], canais_ids, jogos,
                             cargos_ids=cargos_ids, generos_permitidos=generos))
         if tarefas:
             await asyncio.gather(*tarefas, return_exceptions=True)
