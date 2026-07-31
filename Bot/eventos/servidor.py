@@ -195,7 +195,7 @@ def registrar(bot):
         fonte_titulo = config.get("fonte_titulo_boasvindas") if pro else None
         cor_titulo   = config.get("cor_titulo_boasvindas")   if pro else None
 
-        buf = await gerar_boas_vindas_canvas(
+        buf, ext = await gerar_boas_vindas_canvas(
             nome          = member.display_name,
             avatar_bytes  = av_bytes,
             nome_servidor = guild.name,
@@ -206,13 +206,14 @@ def registrar(bot):
             fonte_titulo  = fonte_titulo,
             cor_titulo    = cor_titulo,
         )
+        nome_arquivo = f"boas_vindas.{ext}"
 
         if modo == "simples":
-            await canal.send(content=msg, file=discord.File(fp=buf, filename="boas_vindas.png"))
+            await canal.send(content=msg, file=discord.File(fp=buf, filename=nome_arquivo))
         else:
-            arquivo = discord.File(fp=buf, filename="boas_vindas.png")
+            arquivo = discord.File(fp=buf, filename=nome_arquivo)
             embed   = discord.Embed(description=msg, color=cor_int)
-            embed.set_image(url="attachment://boas_vindas.png")
+            embed.set_image(url=f"attachment://{nome_arquivo}")
             await canal.send(embed=embed, file=arquivo)
 
     # ── Saída ─────────────────────────────────────────────────────────────────
@@ -250,7 +251,7 @@ def registrar(bot):
             fonte_titulo = config.get("fonte_titulo_boasvindas") if pro else None
             cor_titulo   = config.get("cor_titulo_boasvindas")   if pro else None
 
-            buf = await gerar_boas_vindas_canvas(
+            buf, ext = await gerar_boas_vindas_canvas(
                 nome          = member.display_name,
                 avatar_bytes  = av_bytes,
                 nome_servidor = guild.name,
@@ -271,7 +272,7 @@ def registrar(bot):
             try:
                 await canal.send(
                     content = msg,
-                    file    = discord.File(fp=buf, filename="saida.png")
+                    file    = discord.File(fp=buf, filename=f"saida.{ext}")
                 )
             except discord.Forbidden:
                 await logar_evento(bot, guild_id, "❌ Erro no canal de saída",
