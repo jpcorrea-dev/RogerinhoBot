@@ -247,9 +247,9 @@ def registrar(bot):
             av_bytes  = await _buscar_avatar(av_url)
             fundo_url = config.get("fundo_saida") or None
 
-            layout       = config.get("layout_boasvindas")       if pro else None
-            fonte_titulo = config.get("fonte_titulo_boasvindas") if pro else None
-            cor_titulo   = config.get("cor_titulo_boasvindas")   if pro else None
+            layout       = config.get("layout_saida")       if pro else None
+            fonte_titulo = config.get("fonte_titulo_saida") if pro else None
+            cor_titulo   = config.get("cor_titulo_saida")   if pro else None
 
             buf, ext = await gerar_boas_vindas_canvas(
                 nome          = member.display_name,
