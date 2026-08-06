@@ -149,7 +149,7 @@ def registrar_tasks(bot):
             jogos = jogos_todos
             if generos_permitidos:
                 jogos = [j for j in jogos if set(j.get("generos", [])) & set(generos_permitidos)]
-            print(f"🎮 Steam: {len(jogos)} jogos para guild {guild_id}")
+            # print(f"🎮 Steam: {len(jogos)} jogos para guild {guild_id}")
             for jogo in jogos:
                 id_app = jogo.get("id")
                 if not id_app: continue
@@ -241,6 +241,7 @@ def registrar_tasks(bot):
                             cargos_ids=cargos_ids, generos_permitidos=generos))
         if tarefas:
             await asyncio.gather(*tarefas, return_exceptions=True)
+            print(f"🎮 Steam: Promoções enviadas em {len(tarefas)} servidor(es).")
 
     bot.verificar_promos_pagas       = verificar_promos_pagas
     bot.verificar_jogos_gratis_steam = verificar_promos_pagas
