@@ -29,6 +29,14 @@ async def get_session():
         _session = aiohttp.ClientSession(headers=_headers())
     return _session
 
+def _resumir_erro(texto: str, limite: int = 300) -> str:
+    """Evita despejar uma página inteira (ex: erro HTML do Cloudflare) no log —
+    guarda só o começo, o suficiente pra diagnosticar sem poluir."""
+    texto = texto.strip().replace("\n", " ")
+    if len(texto) > limite:
+        return texto[:limite] + f"... (+{len(texto) - limite} caracteres cortados)"
+    return texto
+
 # ── CRUD ──────────────────────────────────────────────────────────────────────
 async def db_select(tabela, filtros: dict = None, limit: int = None, order: str = None):
     session = await get_session()
@@ -42,7 +50,7 @@ async def db_select(tabela, filtros: dict = None, limit: int = None, order: str 
         params["order"] = order
     async with session.get(f"{SUPABASE_URL}/rest/v1/{tabela}", params=params) as resp:
         if resp.status not in (200, 201, 206):
-            print(f"❌ Supabase SELECT erro {resp.status} em '{tabela}': {await resp.text()}")
+            print(f"❌ Supabase SELECT erro {resp.status} em '{tabela}': {_resumir_erro(await resp.text())}")
             return []
         return await resp.json()
 
@@ -51,7 +59,7 @@ async def db_insert(tabela, dados: dict, upsert=False):
     extra = {"Prefer": "resolution=merge-duplicates,return=representation"} if upsert else {}
     async with session.post(f"{SUPABASE_URL}/rest/v1/{tabela}", json=dados, headers=extra) as resp:
         if resp.status not in (200, 201):
-            print(f"❌ Supabase INSERT erro {resp.status} em '{tabela}': {await resp.text()}")
+            print(f"❌ Supabase INSERT erro {resp.status} em '{tabela}': {_resumir_erro(await resp.text())}")
             return []
         return await resp.json()
 
@@ -60,7 +68,7 @@ async def db_update(tabela, filtros: dict, dados: dict):
     params = {k: f"eq.{v}" for k, v in filtros.items()}
     async with session.patch(f"{SUPABASE_URL}/rest/v1/{tabela}", json=dados, params=params) as resp:
         if resp.status not in (200, 204):
-            print(f"❌ Supabase UPDATE erro {resp.status} em '{tabela}': {await resp.text()}")
+            print(f"❌ Supabase UPDATE erro {resp.status} em '{tabela}': {_resumir_erro(await resp.text())}")
             return []
         if resp.status == 204:
             return []
@@ -71,7 +79,7 @@ async def db_delete(tabela, filtros: dict):
     params = {k: f"eq.{v}" for k, v in filtros.items()}
     async with session.delete(f"{SUPABASE_URL}/rest/v1/{tabela}", params=params) as resp:
         if resp.status not in (200, 204):
-            print(f"❌ Supabase DELETE erro {resp.status} em '{tabela}': {await resp.text()}")
+            print(f"❌ Supabase DELETE erro {resp.status} em '{tabela}': {_resumir_erro(await resp.text())}")
         return resp.status
 
 # ── Helpers gerais ─────────────────────────────────────────────────────────────
