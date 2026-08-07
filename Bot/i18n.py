@@ -69,7 +69,6 @@ TEXTOS = {
         "`/gartic canal` - Define o canal monitorado.\n"
         "`/set-pts @nome valor` - Dá ou tira pontos no Hall.\n"
         "`/resetar` - Apaga a pontuação de todos no hall.\n"
-        "`/config steam canal` - Define canal de conquistas Steam."
         ),
         
         "ajuda_rodape": "Solicitado por {nome}",

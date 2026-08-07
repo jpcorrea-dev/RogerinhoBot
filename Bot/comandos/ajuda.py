@@ -132,8 +132,6 @@ class AjudaSelect(discord.ui.Select):
                 "**📊 Hall da Fama**\n"
                 "`/set-pts @membro valor` — Dá ou tira pontos manualmente\n"
                 "`/resetar` — Apaga a pontuação de todos (com confirmação)\n\n"
-                "**🎯 Steam**\n"
-                "`/config steam canal` — Define canal de conquistas Steam\n\n"
                 "**📊 Dashboard**\n"
                 "Acesse o painel em [rogerinho-bot.vercel.app](https://rogerinho-bot.vercel.app) "
                 "para gerenciar tudo visualmente!"
