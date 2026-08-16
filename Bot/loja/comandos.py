@@ -54,22 +54,88 @@ async def _fechar_ticket(canal, delay: int = 10):
         pass
 
 
-async def _logar_pedido(guild, config, pedido_id, produto, quantidade, valor_total, usuario, titulo):
+def _timestamp_discord(iso_str) -> str:
+    """Converte o timestamp ISO do Supabase pro formato dinâmico do Discord —
+    cada pessoa que olhar o canal de recibos vê no fuso dela, sem cálculo
+    manual de hora nenhum."""
+    if not iso_str:
+        return "—"
+    try:
+        dt = datetime.fromisoformat(str(iso_str).replace("Z", "+00:00"))
+        ts = int(dt.timestamp())
+        return f"<t:{ts}:f> (<t:{ts}:R>)"
+    except Exception:
+        return "—"
+
+
+async def _logar_pedido(guild, config, pedido, produto, titulo, cor: int = 0xF59E0B, nota: str = None, view=None) -> bool:
+    """Manda o log pro canal de recibos. Se vier `view` (ex: botão de
+    confirmar pagamento), ela é anexada na própria mensagem — assim a staff
+    resolve tudo dali, sem precisar abrir o ticket de cada comprador.
+    Retorna True se conseguiu mandar (canal configurado e existe), False
+    caso contrário — quem chama decide se cai num fallback."""
     canal_id = config.get("loja_canal_pedidos")
     if not canal_id:
+        return False
+    canal = guild.get_channel(int(canal_id))
+    if not canal:
+        return False
+    user_id = pedido.get("user_id")
+    embed = discord.Embed(title=titulo, color=cor)
+    embed.add_field(name="Pedido", value=f"#{pedido['id']}", inline=True)
+    embed.add_field(name="Produto", value=f"{produto['nome']} x{pedido['quantidade']}" if produto else "—", inline=True)
+    embed.add_field(name="Valor", value=_formatar_reais(pedido["valor_total_centavos"]), inline=True)
+    embed.add_field(name="Cliente", value=f"<@{user_id}>\n`{user_id}`", inline=True)
+    embed.add_field(name="Ticket criado em", value=_timestamp_discord(pedido.get("criado_em")), inline=True)
+    if nota:
+        embed.add_field(name="Detalhe", value=nota, inline=False)
+    try:
+        await canal.send(embed=embed, view=view)
+        return True
+    except Exception as e:
+        print(f"⚠️ Loja: erro ao logar pedido no canal admin: {e}")
+        return False
+
+
+async def _atualizar_anuncio_estoque(bot, produto_id: int):
+    """Reflete o estoque disponível (real menos o que está reservado em
+    tickets abertos) no anúncio publicado — chamado logo depois de qualquer
+    evento que mexe nisso (pedido criado/cancelado/expirado), e também roda
+    periodicamente pra pegar edições feitas direto no painel."""
+    produto = await buscar_produto(produto_id)
+    if not produto or not produto.get("publicado") or not produto.get("mensagem_anuncio_id"):
+        return
+    canal_id = produto.get("canal_anuncio_id")
+    if not canal_id:
+        return
+    guild = bot.get_guild(int(produto["guild_id"]))
+    if not guild:
         return
     canal = guild.get_channel(int(canal_id))
     if not canal:
         return
-    embed = discord.Embed(title=titulo, color=0xF59E0B)
-    embed.add_field(name="Pedido", value=f"#{pedido_id}", inline=True)
-    embed.add_field(name="Produto", value=f"{produto['nome']} x{quantidade}" if produto else "—", inline=True)
-    embed.add_field(name="Valor", value=_formatar_reais(valor_total), inline=True)
-    embed.add_field(name="Cliente", value=getattr(usuario, "mention", str(usuario)), inline=True)
+
     try:
-        await canal.send(embed=embed)
+        msg = await canal.fetch_message(int(produto["mensagem_anuncio_id"]))
+    except (discord.NotFound, discord.Forbidden):
+        return
     except Exception as e:
-        print(f"⚠️ Loja: erro ao logar pedido no canal admin: {e}")
+        print(f"⚠️ Loja: erro ao buscar mensagem do anúncio (produto {produto_id}): {e}")
+        return
+
+    disp = await estoque_disponivel(produto)
+    embed = montar_embed_produto(produto, disp)
+    view = ComprarView(produto["id"])
+    if disp is not None and disp <= 0:
+        view.comprar_btn.disabled = True
+        view.comprar_btn.label = "Esgotado"
+        view.comprar_btn.style = discord.ButtonStyle.secondary
+
+    try:
+        await msg.edit(embed=embed, view=view)
+        bot.add_view(view, message_id=msg.id)
+    except Exception as e:
+        print(f"⚠️ Loja: erro ao atualizar anúncio do produto {produto_id}: {e}")
 
 
 async def _entregar_produto(guild, membro, produto, pedido) -> str:
@@ -242,7 +308,8 @@ async def criar_ticket_compra(interaction: discord.Interaction, produto: dict, q
         )
 
     await interaction.followup.send(f"✅ Pedido criado! Acesse {canal.mention}", ephemeral=True)
-    await _logar_pedido(guild, config, pedido_id, produto, quantidade, valor_total, interaction.user, "🆕 Novo pedido criado")
+    await _logar_pedido(guild, config, resultado[0], produto, "🆕 Novo pedido criado", cor=0xF59E0B)
+    await _atualizar_anuncio_estoque(interaction.client, produto["id"])
 
 
 # ── View: botões dentro do ticket (Já paguei / Cancelar) — persistente ───────
@@ -269,13 +336,29 @@ class TicketCompraView(View):
 
         produto = await buscar_produto(pedido["produto_id"])
         view_confirmar = ConfirmarPagamentoView(self.pedido_id)
-        await interaction.response.send_message(
-            f"{mencao_staff} o comprador avisou que já pagou — confira e confirme abaixo.",
-            view=view_confirmar,
-        )
+
+        # O botão de confirmar fica no canal de recibos — a staff resolve tudo
+        # por lá, sem precisar entrar no ticket de cada comprador, e o ticket
+        # em si fica só com o Pix (sem botão de admin aparecendo pro cliente).
+        enviado_no_recibo = False
         if produto:
-            await _logar_pedido(interaction.guild, config, self.pedido_id, produto, pedido["quantidade"],
-                                 pedido["valor_total_centavos"], interaction.user, "💰 Comprador avisou que pagou")
+            enviado_no_recibo = await _logar_pedido(
+                interaction.guild, config, pedido, produto, "💰 Comprador avisou que pagou", cor=0x3B82F6,
+                nota=f"{mencao_staff} confira e confirme abaixo.", view=view_confirmar,
+            )
+
+        if enviado_no_recibo:
+            await interaction.response.send_message(
+                "✅ Beleza! Avisamos a staff — aguarde a confirmação por aqui."
+            )
+        else:
+            # sem canal de recibos configurado ainda — cai no comportamento antigo
+            # (o botão aparece aqui mesmo) pra não travar o fluxo de compra.
+            await interaction.response.send_message(
+                f"{mencao_staff} o comprador avisou que já pagou — confira e confirme abaixo.\n"
+                f"-# ⚠️ Configure o canal de recibos no painel pra centralizar isso por lá.",
+                view=view_confirmar,
+            )
 
     @discord.ui.button(label="❌ Cancelar", style=discord.ButtonStyle.danger)
     async def cancelar_btn(self, interaction: discord.Interaction, button: Button):
@@ -292,6 +375,14 @@ class TicketCompraView(View):
 
         await database.db_update("loja_pedidos", {"id": self.pedido_id}, {"status": "cancelado"})
         await interaction.response.send_message("🚫 Pedido cancelado. Esse canal vai fechar em instantes.")
+
+        produto = await buscar_produto(pedido["produto_id"])
+        nota = None
+        if str(interaction.user.id) != pedido["user_id"]:
+            nota = f"Cancelado pela staff: {interaction.user.mention}"
+        await _logar_pedido(interaction.guild, config, pedido, produto, "🚫 Pedido cancelado", cor=0xEF4444, nota=nota)
+        await _atualizar_anuncio_estoque(interaction.client, pedido["produto_id"])
+
         asyncio.create_task(_fechar_ticket(interaction.channel, delay=10))
 
 
@@ -336,12 +427,21 @@ class ConfirmarPagamentoView(View):
         resultado_entrega = await _entregar_produto(interaction.guild, membro, produto, pedido)
         await database.db_update("loja_pedidos", {"id": self.pedido_id}, {"status": "entregue"})
 
-        await interaction.followup.send(f"✅ Pagamento confirmado por {interaction.user.mention}. {resultado_entrega}")
-        await _logar_pedido(interaction.guild, config, self.pedido_id, produto, pedido["quantidade"],
-                             pedido["valor_total_centavos"], membro or interaction.user,
-                             f"✅ Pagamento confirmado por {interaction.user.display_name}")
+        await interaction.followup.send(f"✅ Confirmado! {resultado_entrega}")
+        await _logar_pedido(interaction.guild, config, pedido, produto, "✅ Pagamento confirmado", cor=0x22C55E,
+                             nota=f"Confirmado por {interaction.user.mention} · {resultado_entrega}")
 
-        asyncio.create_task(_fechar_ticket(interaction.channel, delay=30))
+        # O clique pode ter vindo do canal de recibos (fluxo normal) ou do
+        # próprio ticket (fallback sem recibos configurado) — em qualquer
+        # caso, quem precisa saber é o comprador, lá no ticket dele.
+        ticket_canal = interaction.guild.get_channel(int(pedido["canal_ticket_id"])) if pedido.get("canal_ticket_id") else None
+        if ticket_canal and ticket_canal.id != interaction.channel.id:
+            try:
+                await ticket_canal.send(f"✅ Pagamento confirmado! {resultado_entrega}\nEsse canal vai fechar em instantes.")
+            except Exception:
+                pass
+
+        asyncio.create_task(_fechar_ticket(ticket_canal or interaction.channel, delay=30))
 
 
 # ── Setup: tasks + reidratação de views (chamado a partir do main.py) ────────
@@ -398,10 +498,18 @@ def registrar(bot):
                     continue
 
                 await database.db_update("loja_pedidos", {"id": pedido["id"]}, {"status": "expirado"})
+
+                guild = bot.get_guild(int(pedido["guild_id"]))
+                if guild:
+                    config = await database.get_config(str(guild.id)) or {}
+                    produto = await buscar_produto(pedido["produto_id"])
+                    await _logar_pedido(guild, config, pedido, produto,
+                                         "⏰ Pedido expirado (sem pagamento)", cor=0x64748B)
+                    await _atualizar_anuncio_estoque(bot, pedido["produto_id"])
+
                 canal_id = pedido.get("canal_ticket_id")
                 if not canal_id:
                     continue
-                guild = bot.get_guild(int(pedido["guild_id"]))
                 canal = guild.get_channel(int(canal_id)) if guild else None
                 if canal:
                     try:
@@ -411,6 +519,19 @@ def registrar(bot):
                     asyncio.create_task(_fechar_ticket(canal, delay=10))
         except Exception as e:
             print(f"❌ Loja: erro expirar_pedidos_pendentes: {e}")
+
+    @tasks.loop(minutes=3)
+    async def atualizar_anuncios_estoque():
+        """Rede de segurança: os pontos que mexem em estoque/reserva (criar,
+        cancelar, expirar) já atualizam o anúncio na hora — essa task pega o
+        que passar batido, incluindo estoque editado direto no painel."""
+        try:
+            produtos = await database.db_select("loja_produtos", {"publicado": True})
+            for produto in produtos:
+                if produto.get("mensagem_anuncio_id"):
+                    await _atualizar_anuncio_estoque(bot, produto["id"])
+        except Exception as e:
+            print(f"❌ Loja: erro atualizar_anuncios_estoque: {e}")
 
     async def registrar_views_persistentes():
         """Chamado 1x no on_ready do main.py — sem isso, os botões de
@@ -436,4 +557,5 @@ def registrar(bot):
 
     bot.loja_publicar_produtos_pendentes = publicar_produtos_pendentes
     bot.loja_expirar_pedidos_pendentes   = expirar_pedidos_pendentes
+    bot.loja_atualizar_anuncios_estoque  = atualizar_anuncios_estoque
     bot.loja_registrar_views_persistentes = registrar_views_persistentes

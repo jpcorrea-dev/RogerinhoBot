@@ -43,6 +43,28 @@ def _limpar_ascii(txt: str, tamanho_max: int) -> str:
     return txt[:tamanho_max].strip() or "NA"
 
 
+_RE_CHAVE_ALEATORIA = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+
+def _normalizar_chave(chave: str) -> str:
+    """Rede de segurança contra chave mal formatada: remove espaço, parênteses
+    e ponto — que não fazem parte de NENHUM tipo de chave Pix e quebram a
+    leitura no app do banco (ex: '+55 (35) 99966-8465' -> '+5535999668465').
+    O hífen só é preservado quando a chave já bate certinho com o formato
+    UUID da chave aleatória (8-4-4-4-12) — em telefone/CPF/CNPJ digitado com
+    traço, o traço também é removido. O dashboard já deve mandar isso
+    formatado certo; isso aqui é só a última linha de defesa."""
+    if not chave:
+        return chave
+    chave = re.sub(r"[\s()/]", "", chave)  # espaço/parênteses/barra nunca fazem parte de chave nenhuma
+    if "@" in chave:
+        return chave  # e-mail — o ponto faz parte do domínio, não mexe mais nada
+    chave = chave.replace(".", "")
+    if not _RE_CHAVE_ALEATORIA.match(chave):
+        chave = chave.replace("-", "")
+    return chave
+
+
 def gerar_payload_pix(chave: str, nome_recebedor: str, cidade_recebedor: str,
                        valor_centavos: int, txid: str = None) -> str:
     """Monta o payload Pix Copia-e-Cola (BR Code) com valor fixo.
@@ -53,12 +75,13 @@ def gerar_payload_pix(chave: str, nome_recebedor: str, cidade_recebedor: str,
     - valor_centavos: valor exato a cobrar, em centavos (evita erro de float)
     - txid: referência opcional (ex: id do pedido) — até 25 caracteres alfanuméricos
     """
+    chave_fmt  = _normalizar_chave(chave)
     nome_fmt   = _limpar_ascii(nome_recebedor, 25)
     cidade_fmt = _limpar_ascii(cidade_recebedor, 15)
     txid_fmt   = re.sub(r"[^A-Za-z0-9]", "", txid or "")[:25] or "***"
     valor_fmt  = f"{valor_centavos / 100:.2f}"
 
-    merchant_account = _campo("00", "br.gov.bcb.pix") + _campo("01", chave)
+    merchant_account = _campo("00", "br.gov.bcb.pix") + _campo("01", chave_fmt)
     additional_data   = _campo("05", txid_fmt)
 
     payload_sem_crc = (
