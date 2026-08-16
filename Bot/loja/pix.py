@@ -1,3 +1,17 @@
+"""
+Geração de QR code Pix (padrão BR Code do Banco Central) — 100% offline, sem
+gateway de pagamento e sem precisar de CNPJ. Funciona com qualquer chave Pix
+(CPF, CNPJ, e-mail, telefone ou chave aleatória).
+
+IMPORTANTE: isso NÃO valida pagamento sozinho. É só uma camada de conveniência
+que preenche o valor/chave automaticamente no app do banco de quem paga — a
+confirmação de que o Pix caiu de verdade continua manual (o ADM confere no
+próprio extrato e confirma no ticket). Ver decisão de arquitetura da loja.
+
+Implementação testada contra:
+- Vetor de teste oficial do CRC16/CCITT-FALSE ("123456789" -> 0x29B1)
+- Round-trip completo: payload -> imagem QR -> decodificada -> payload idêntico
+"""
 import re
 import io
 import unicodedata
