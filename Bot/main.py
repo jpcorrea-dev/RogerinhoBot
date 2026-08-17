@@ -2,6 +2,9 @@ import sys
 import asyncio
 import stripe
 import os
+import traceback
+import difflib
+import aiohttp
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from dotenv import load_dotenv
@@ -47,6 +50,9 @@ from economia.premium import ativar_premium
 from promocoes.limpeza import limpar_tabela_promos
 
 stripe.api_key = os.getenv("STRIPE_API_KEY")
+
+DASHBOARD_URL     = "https://rogerinho-bot.vercel.app/dashboard.html"
+ERRO_WEBHOOK_URL  = os.getenv("ERRO_WEBHOOK_URL")  
 
 # ── Bot ───────────────────────────────────────────────────────────────────────
 intents = discord.Intents.default()
@@ -392,6 +398,112 @@ async def on_ready():
         print(f"✅ Sincronizados {len(synced)} comandos de barra.")
     except Exception as e:
         print(f"❌ Erro ao sincronizar: {e}")
+
+
+async def _logar_erro_webhook(ctx: commands.Context, error: Exception):
+    """Manda o traceback pro canal privado de erros, se ERRO_WEBHOOK_URL
+    estiver configurado — pra pegar problema antes de alguém reclamar."""
+    if not ERRO_WEBHOOK_URL:
+        return
+    tb = "".join(traceback.format_exception(type(error), error, error.__traceback__))
+    servidor = f"{ctx.guild.name} (`{ctx.guild.id}`)" if ctx.guild else "DM"
+    conteudo = (
+        f"❌ **Erro em `{ctx.command}`**\n"
+        f"Servidor: {servidor}\n"
+        f"Usuário: {ctx.author} (`{ctx.author.id}`)\n"
+        f"```py\n{tb[-1500:]}\n```"
+    )[:1990]
+    try:
+        async with aiohttp.ClientSession() as session:
+            await session.post(ERRO_WEBHOOK_URL, json={"content": conteudo})
+    except Exception as e:
+        print(f"⚠️ Não consegui mandar o erro pro webhook: {e}", flush=True)
+
+
+@bot.event
+async def on_command_error(ctx: commands.Context, error: Exception):
+    error = getattr(error, "original", error)
+
+    if isinstance(error, commands.CommandNotFound):
+        # Sugere o comando mais parecido em vez de ficar mudo (ex: r!termos -> r!termo)
+        nome_digitado = ctx.message.content.split()[0][len(bot.command_prefix):].lower()
+        nomes_validos = [c.name for c in bot.commands if not c.hidden]
+        sugestao = difflib.get_close_matches(nome_digitado, nomes_validos, n=1, cutoff=0.6)
+        if sugestao:
+            await ctx.send(
+                f"❓ O comando `{bot.command_prefix}{nome_digitado}` não existe. "
+                f"Você quis dizer `{bot.command_prefix}{sugestao[0]}`?",
+                delete_after=10,
+            )
+        return
+
+    if isinstance(error, commands.CommandOnCooldown):
+        await ctx.send(f"⏳ Calma! Tente de novo em {error.retry_after:.1f}s.", delete_after=5)
+        return
+
+    if isinstance(error, commands.MissingRequiredArgument):
+        await ctx.send(
+            f"⚠️ Faltou informar `{error.param.name}`. Digite `r!ajuda` pra ver como usar.",
+            delete_after=8,
+        )
+        return
+
+    if isinstance(error, (commands.MissingPermissions, commands.BotMissingPermissions)):
+        await ctx.send("🚫 Você (ou eu) não tem permissão pra isso.", delete_after=6)
+        return
+
+    if isinstance(error, commands.CheckFailure):
+        return  # falha de check silenciosa (ex: comando só p/ admin) — não precisa poluir o chat
+
+    # Qualquer outra coisa é erro de verdade — loga pra staff olhar depois
+    print(f"❌ Erro não tratado em {ctx.command}: {error}", flush=True)
+    traceback.print_exception(type(error), error, error.__traceback__)
+    await _logar_erro_webhook(ctx, error)
+    try:
+        await ctx.send("❌ Deu ruim aqui do meu lado — já registrei o erro pra staff dar uma olhada.", delete_after=8)
+    except Exception:
+        pass
+
+
+@bot.event
+async def on_guild_join(guild: discord.Guild):
+    """Checklist rápido pro dono do servidor quando o bot entra — a maior
+    parte da configuração fica bem mais fácil pelo painel do que por comando."""
+    embed = discord.Embed(
+        title="👋 Valeu por me adicionar!",
+        description=(
+            "Eu sou o Rogerinho! Um checklist rápido pra começar:\n\n"
+            "1️⃣ Configure os canais de promoção (Steam/Epic) e boas-vindas pelo painel\n"
+            "2️⃣ Quer vender algo no servidor? Dá uma olhada em `r!loja`\n"
+            "3️⃣ Veja todos os comandos com `r!ajuda`"
+        ),
+        color=0x5865F2,
+    )
+    embed.add_field(name="🌐 Painel de configuração", value=DASHBOARD_URL, inline=False)
+    embed.set_footer(text="Rogerinho")
+
+    destino = guild.owner
+    if destino is None:
+        try:
+            destino = await guild.fetch_owner()
+        except Exception:
+            destino = None
+    if destino:
+        try:
+            await destino.send(embed=embed)
+            return
+        except discord.Forbidden:
+            pass  # DM fechada — cai no fallback abaixo
+
+    # Sem DM disponível: manda no primeiro canal de texto onde o bot pode falar
+    for canal in guild.text_channels:
+        perms = canal.permissions_for(guild.me)
+        if perms.send_messages:
+            try:
+                await canal.send(embed=embed)
+            except Exception:
+                pass
+            break
 
 
 bot.run(os.getenv("DISCORD_TOKEN"))

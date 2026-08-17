@@ -28,6 +28,7 @@ class AjudaSelect(discord.ui.Select):
             discord.SelectOption(label="Ranking",      emoji="🏆", value="rank"),
             discord.SelectOption(label="Promoções",    emoji="💰", value="promo"),
             discord.SelectOption(label="Economia",     emoji="🪙", value="economia"),
+            discord.SelectOption(label="Loja",         emoji="🏪", value="loja"),
             discord.SelectOption(label="Steam",        emoji="🎯", value="steam"),
             discord.SelectOption(label="Premium",      emoji="👑", value="premium"),
         ]
@@ -74,6 +75,20 @@ class AjudaSelect(discord.ui.Select):
         elif self.values[0] == "economia":
             embed.title       = await t(self.guild_id, "ajuda_economia_nome")
             embed.description = await t(self.guild_id, "ajuda_economia_valor")
+
+        elif self.values[0] == "loja":
+            embed.title = "🏪 Loja do Servidor"
+            embed.color = 0x5865F2
+            embed.description = (
+                "Loja com produtos de verdade (não é Roger Coins) — pagamento via **Pix**, "
+                "com QR Code gerado na hora.\n\n"
+                "**🛒 Pra quem compra**\n"
+                "`r!loja` — Veja onde os produtos estão publicados e como funciona\n"
+                "`r!meuspedidos` — Veja o histórico dos seus pedidos nesse servidor\n\n"
+                "**🛠️ Pra administradores**\n"
+                "Produtos, chave Pix, cargo de staff e canais são configurados pelo "
+                "[Dashboard](https://rogerinho-bot.vercel.app/dashboard.html), na aba **Loja Manual**."
+            )
 
         elif self.values[0] == "config":
             embed.title       = await t(self.guild_id, "ajuda_config_nome")

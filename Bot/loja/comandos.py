@@ -3,7 +3,7 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 
 import discord
-from discord.ext import tasks
+from discord.ext import commands, tasks
 from discord.ui import View, Button, Modal, TextInput
 
 import database
@@ -13,6 +13,14 @@ from logs import logar_evento
 
 TIMEOUT_PAGAMENTO_MINUTOS = 30
 STATUS_ABERTOS = ("aguardando_pagamento", "aguardando_confirmacao")
+STATUS_LABELS = {
+    "aguardando_pagamento":    "🟠 Aguardando pagamento",
+    "aguardando_confirmacao":  "🔵 Aguardando confirmação",
+    "confirmado":              "✅ Confirmado",
+    "entregue":                "✅ Entregue",
+    "cancelado":                "🚫 Cancelado",
+    "expirado":                "⏰ Expirado (sem pagamento)",
+}
 
 
 def _formatar_reais(centavos: int) -> str:
@@ -447,6 +455,44 @@ class ConfirmarPagamentoView(View):
 # ── Setup: tasks + reidratação de views (chamado a partir do main.py) ────────
 
 def registrar(bot):
+
+    @bot.command(name="meuspedidos", aliases=["meupedido", "pedidos", "historicoloja"])
+    @commands.cooldown(1, 10, commands.BucketType.user)
+    async def meuspedidos(ctx: commands.Context):
+        if not ctx.guild:
+            await ctx.send("Esse comando só funciona dentro de um servidor.")
+            return
+
+        pedidos = await database.db_select("loja_pedidos", {
+            "guild_id": str(ctx.guild.id), "user_id": str(ctx.author.id),
+        })
+        if not pedidos:
+            await ctx.send("Você ainda não fez nenhum pedido na loja desse servidor.")
+            return
+
+        pedidos = sorted(pedidos, key=lambda p: p.get("criado_em") or "", reverse=True)[:10]
+        embed = discord.Embed(title=f"🧾 Seus pedidos em {ctx.guild.name}", color=0x5865F2)
+        for p in pedidos:
+            produto = await buscar_produto(p["produto_id"])
+            nome_produto = produto["nome"] if produto else "Produto removido"
+            status_label = STATUS_LABELS.get(p["status"], p["status"])
+            embed.add_field(
+                name=f"#{p['id']} — {nome_produto}",
+                value=f"{status_label} · {_formatar_reais(p['valor_total_centavos'])} · {_timestamp_discord(p.get('criado_em'))}",
+                inline=False,
+            )
+        embed.set_footer(text="Mostrando os 10 pedidos mais recentes")
+
+        try:
+            await ctx.author.send(embed=embed)
+            await ctx.send("📬 Te mandei no privado!", delete_after=6)
+        except discord.Forbidden:
+            await ctx.send(embed=embed)  # DM fechada — manda aqui mesmo
+
+    @meuspedidos.error
+    async def meuspedidos_error(ctx, error):
+        if isinstance(error, commands.CommandOnCooldown):
+            await ctx.send(f"⏳ Calma! Tente de novo em {error.retry_after:.1f}s.", delete_after=5)
 
     @tasks.loop(minutes=1)
     async def publicar_produtos_pendentes():
