@@ -52,7 +52,7 @@ from promocoes.limpeza import limpar_tabela_promos
 stripe.api_key = os.getenv("STRIPE_API_KEY")
 
 DASHBOARD_URL     = "https://rogerinho-bot.vercel.app/dashboard.html"
-ERRO_WEBHOOK_URL  = os.getenv("ERRO_WEBHOOK_URL")  
+ERRO_WEBHOOK_URL  = os.getenv("ERRO_WEBHOOK_URL")  # webhook de um canal privado (#bot-erros) — opcional
 
 # ── Bot ───────────────────────────────────────────────────────────────────────
 intents = discord.Intents.default()
@@ -383,6 +383,7 @@ async def on_ready():
     await database.init_db()
     print(f"✅ Rogerinho Online {VERSAO}")
     print(f"WEBHOOK_SECRET carregado: {os.getenv('STRIPE_WEBHOOK_SECRET')[:8]}...", flush=True)
+    asyncio.create_task(_avisar_webhook_online())
     if not bot.verificar_promos_pagas.is_running():       bot.verificar_promos_pagas.start()
     if not bot.verificar_epic_gratis.is_running():        bot.verificar_epic_gratis.start()
     if not limpar_partidas.is_running():                  limpar_partidas.start()
@@ -398,6 +399,20 @@ async def on_ready():
         print(f"✅ Sincronizados {len(synced)} comandos de barra.")
     except Exception as e:
         print(f"❌ Erro ao sincronizar: {e}")
+
+
+async def _avisar_webhook_online():
+    if not ERRO_WEBHOOK_URL:
+        return
+    try:
+        async with aiohttp.ClientSession() as session:
+            resp = await session.post(ERRO_WEBHOOK_URL, json={
+                "content": f"✅ Rogerinho **{VERSAO}** online — log de erros conectado certinho."
+            })
+            if resp.status not in (200, 204):
+                print(f"⚠️ ERRO_WEBHOOK_URL configurado, mas respondeu status {resp.status} — confira se a URL está certa.", flush=True)
+    except Exception as e:
+        print(f"⚠️ ERRO_WEBHOOK_URL configurado, mas não consegui conectar: {e}", flush=True)
 
 
 async def _logar_erro_webhook(ctx: commands.Context, error: Exception):
