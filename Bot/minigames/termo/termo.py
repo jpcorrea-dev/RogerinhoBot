@@ -103,7 +103,7 @@ def registrar(bot):
             )
 
     @bot.command(name="termo")
-    async def termo_cmd(ctx, tamanho: int = 5):
+    async def termo_cmd(ctx, tamanho: str = "5"):
         guild_id = str(ctx.guild.id)
         user_id  = str(ctx.author.id)
         key      = (guild_id, user_id)
@@ -112,7 +112,15 @@ def registrar(bot):
             await ctx.send("❌ Você já tem uma partida em andamento! Termine ela antes.", delete_after=5)
             return
 
-        tamanho = max(4, min(10, tamanho))
+        tamanho_digitos = tamanho.strip()
+        if not tamanho_digitos.isdigit():
+            await ctx.send(
+                f"❌ `{tamanho}` não é um tamanho válido. Use um número entre 4 e 10 — ex: `r!termo 5`.",
+                delete_after=6,
+            )
+            return
+
+        tamanho = max(4, min(10, int(tamanho_digitos)))
         palavras = BANCO_PALAVRAS.get(str(tamanho), [])
         if not palavras:
             await ctx.send(f"❌ Sem palavras de {tamanho} letras no banco.", delete_after=5)

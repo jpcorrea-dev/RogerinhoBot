@@ -463,6 +463,14 @@ async def on_command_error(ctx: commands.Context, error: Exception):
         )
         return
 
+    if isinstance(error, (commands.BadArgument, commands.BadUnionArgument, commands.ArgumentParsingError)):
+        await ctx.send(
+            "⚠️ Um dos valores que você digitou não é válido pra esse comando. "
+            "Digite `r!ajuda` pra ver como usar.",
+            delete_after=8,
+        )
+        return
+
     if isinstance(error, (commands.MissingPermissions, commands.BotMissingPermissions)):
         await ctx.send("🚫 Você (ou eu) não tem permissão pra isso.", delete_after=6)
         return
