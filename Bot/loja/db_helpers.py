@@ -8,6 +8,19 @@ async def buscar_produto(produto_id: int) -> dict | None:
     return rows[0] if rows else None
 
 
+async def buscar_variacoes(produto_pai_id: int) -> list[dict]:
+    """Lista as variações (P/M/G, planos, etc) de um produto-pai, só as ativas."""
+    rows = await database.db_select("loja_produtos", {"produto_pai_id": produto_pai_id, "ativo": True})
+    return rows or []
+
+
+async def eh_produto_pai(produto: dict) -> bool:
+    """True se esse produto tem variações cadastradas (não é vendido direto —
+    quem compra escolhe uma variação primeiro)."""
+    variacoes = await buscar_variacoes(produto["id"])
+    return len(variacoes) > 0
+
+
 async def buscar_pedido(pedido_id: int) -> dict | None:
     rows = await database.db_select("loja_pedidos", {"id": pedido_id})
     return rows[0] if rows else None

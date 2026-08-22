@@ -4,11 +4,11 @@ from datetime import datetime, timedelta, timezone
 
 import discord
 from discord.ext import commands, tasks
-from discord.ui import View, Button, Modal, TextInput
+from discord.ui import View, Button, Modal, TextInput, Select
 
 import database
 from loja.pix import gerar_qr_pix_bytes
-from loja.db_helpers import buscar_produto, buscar_pedido, estoque_disponivel
+from loja.db_helpers import buscar_produto, buscar_pedido, estoque_disponivel, buscar_variacoes
 from logs import logar_evento
 
 TIMEOUT_PAGAMENTO_MINUTOS = 30
@@ -27,19 +27,34 @@ def _formatar_reais(centavos: int) -> str:
     return f"R$ {centavos / 100:.2f}".replace(".", ",")
 
 
-def montar_embed_produto(produto: dict, estoque_disp) -> discord.Embed:
+def montar_embed_produto(produto: dict, estoque_disp, variacoes: list[dict] = None) -> discord.Embed:
     embed = discord.Embed(
         title=produto["nome"],
         description=produto.get("descricao") or "",
         color=0x2ECC71,
     )
-    embed.add_field(name="Preço", value=_formatar_reais(produto["preco_centavos"]), inline=True)
-    if estoque_disp is not None:
-        embed.add_field(name="Estoque", value=str(estoque_disp) if estoque_disp > 0 else "Esgotado", inline=True)
+    if variacoes:
+        linhas = []
+        for v in variacoes:
+            nome_v = v.get("nome_variacao") or v["nome"]
+            linhas.append(f"**{nome_v}** — {_formatar_reais(v['preco_centavos'])}")
+        embed.add_field(name="Opções disponíveis", value="\n".join(linhas), inline=False)
+    else:
+        embed.add_field(name="Preço", value=_formatar_reais(produto["preco_centavos"]), inline=True)
+        if estoque_disp is not None:
+            embed.add_field(name="Estoque", value=str(estoque_disp) if estoque_disp > 0 else "Esgotado", inline=True)
     if produto.get("imagem_url"):
         embed.set_image(url=produto["imagem_url"])
     embed.set_footer(text="Rogerinho Loja")
     return embed
+
+
+async def _todas_variacoes_esgotadas(variacoes: list[dict]) -> bool:
+    for v in variacoes:
+        disp = await estoque_disponivel(v)
+        if disp is None or disp > 0:
+            return False
+    return True
 
 
 def _eh_staff_da_loja(config: dict, membro: discord.Member) -> bool:
@@ -76,18 +91,38 @@ def _timestamp_discord(iso_str) -> str:
         return "—"
 
 
-async def _logar_pedido(guild, config, pedido, produto, titulo, cor: int = 0xF59E0B, nota: str = None, view=None) -> bool:
-    """Manda o log pro canal de recibos. Se vier `view` (ex: botão de
-    confirmar pagamento), ela é anexada na própria mensagem — assim a staff
-    resolve tudo dali, sem precisar abrir o ticket de cada comprador.
-    Retorna True se conseguiu mandar (canal configurado e existe), False
-    caso contrário — quem chama decide se cai num fallback."""
+def _view_recibo(pedido: dict, view_confirmar=None) -> View | None:
+    """Monta a view do recibo: botão de confirmar (se veio) + link direto
+    pro canal do ticket, pra staff já cair no comprovante do comprador."""
+    canal_ticket_id = pedido.get("canal_ticket_id")
+    if not canal_ticket_id and view_confirmar is None:
+        return None
+    view = view_confirmar if view_confirmar is not None else View(timeout=None)
+    if canal_ticket_id:
+        guild_id = pedido.get("guild_id")
+        url = f"https://discord.com/channels/{guild_id}/{canal_ticket_id}"
+        view.add_item(Button(label="🔗 Ver ticket", style=discord.ButtonStyle.link, url=url))
+    return view
+
+
+async def _logar_pedido(guild, config, pedido, produto, titulo, cor: int = 0xF59E0B,
+                         nota: str = None, view=None, comprovante_url: str = None) -> bool:
+    """Manda (ou atualiza) o recibo do pedido no canal de recibos. Cada
+    PEDIDO tem no máximo UMA mensagem de recibo — eventos seguintes (avisou
+    que pagou, confirmado, etc) editam essa mesma mensagem em vez de mandar
+    uma nova, então o canal não enche de recibo repetido do mesmo cliente.
+    Se vier `view` (ex: botão de confirmar pagamento), ela é anexada — e um
+    botão de link pro canal do ticket sempre é adicionado, pra staff abrir o
+    comprovante em 1 clique.
+    Retorna True se conseguiu mandar/atualizar (canal configurado e existe),
+    False caso contrário — quem chama decide se cai num fallback."""
     canal_id = config.get("loja_canal_pedidos")
     if not canal_id:
         return False
     canal = guild.get_channel(int(canal_id))
     if not canal:
         return False
+
     user_id = pedido.get("user_id")
     embed = discord.Embed(title=titulo, color=cor)
     embed.add_field(name="Pedido", value=f"#{pedido['id']}", inline=True)
@@ -97,8 +132,28 @@ async def _logar_pedido(guild, config, pedido, produto, titulo, cor: int = 0xF59
     embed.add_field(name="Ticket criado em", value=_timestamp_discord(pedido.get("criado_em")), inline=True)
     if nota:
         embed.add_field(name="Detalhe", value=nota, inline=False)
+    if comprovante_url:
+        embed.set_image(url=comprovante_url)
+    elif pedido.get("comprovante_url"):
+        embed.set_image(url=pedido["comprovante_url"])
+
+    view_final = _view_recibo(pedido, view)
+
+    msg_id = pedido.get("mensagem_recibo_id")
+    if msg_id:
+        try:
+            msg = await canal.fetch_message(int(msg_id))
+            await msg.edit(embed=embed, view=view_final)
+            return True
+        except (discord.NotFound, discord.Forbidden):
+            pass  # mensagem antiga sumiu — cai no fallback de mandar uma nova
+        except Exception as e:
+            print(f"⚠️ Loja: erro ao editar recibo do pedido {pedido.get('id')}: {e}")
+
     try:
-        await canal.send(embed=embed, view=view)
+        msg = await canal.send(embed=embed, view=view_final)
+        await database.db_update("loja_pedidos", {"id": pedido["id"]}, {"mensagem_recibo_id": str(msg.id)})
+        pedido["mensagem_recibo_id"] = str(msg.id)  # mantém o dict local coerente
         return True
     except Exception as e:
         print(f"⚠️ Loja: erro ao logar pedido no canal admin: {e}")
@@ -132,9 +187,15 @@ async def _atualizar_anuncio_estoque(bot, produto_id: int):
         return
 
     disp = await estoque_disponivel(produto)
-    embed = montar_embed_produto(produto, disp)
+    variacoes = await buscar_variacoes(produto["id"])
+    embed = montar_embed_produto(produto, disp, variacoes)
     view = ComprarView(produto["id"])
-    if disp is not None and disp <= 0:
+    if variacoes:
+        if await _todas_variacoes_esgotadas(variacoes):
+            view.comprar_btn.disabled = True
+            view.comprar_btn.label = "Esgotado"
+            view.comprar_btn.style = discord.ButtonStyle.secondary
+    elif disp is not None and disp <= 0:
         view.comprar_btn.disabled = True
         view.comprar_btn.label = "Esgotado"
         view.comprar_btn.style = discord.ButtonStyle.secondary
@@ -208,6 +269,38 @@ class QuantidadeModal(Modal, title="Finalizar compra"):
         await criar_ticket_compra(interaction, self.produto, qtd, email_val)
 
 
+# ── View: seletor de variação (P/M/G, planos, etc) ────────────────────────────
+
+class VariacaoSelect(Select):
+    def __init__(self, variacoes: list[dict]):
+        options = [
+            discord.SelectOption(
+                label=(v.get("nome_variacao") or v["nome"])[:100],
+                value=str(v["id"]),
+                description=_formatar_reais(v["preco_centavos"]),
+            )
+            for v in variacoes[:25]
+        ]
+        super().__init__(placeholder="Escolha uma opção...", options=options)
+
+    async def callback(self, interaction: discord.Interaction):
+        variacao = await buscar_produto(int(self.values[0]))
+        if not variacao or not variacao.get("ativo"):
+            await interaction.response.send_message("❌ Essa opção não está mais disponível.", ephemeral=True)
+            return
+        disp = await estoque_disponivel(variacao)
+        if disp is not None and disp <= 0:
+            await interaction.response.send_message("❌ Essa opção está esgotada no momento.", ephemeral=True)
+            return
+        await interaction.response.send_modal(QuantidadeModal(variacao, disp))
+
+
+class VariacaoSelectView(View):
+    def __init__(self, variacoes: list[dict]):
+        super().__init__(timeout=120)
+        self.add_item(VariacaoSelect(variacoes))
+
+
 # ── View: botão "Comprar" no anúncio (persistente) ───────────────────────────
 
 class ComprarView(View):
@@ -222,6 +315,17 @@ class ComprarView(View):
         if not produto or not produto.get("ativo"):
             await interaction.response.send_message("❌ Esse produto não está mais disponível.", ephemeral=True)
             return
+
+        variacoes = await buscar_variacoes(self.produto_id)
+        if variacoes:
+            if await _todas_variacoes_esgotadas(variacoes):
+                await interaction.response.send_message("❌ Todas as opções estão esgotadas no momento.", ephemeral=True)
+                return
+            await interaction.response.send_message(
+                "Escolha uma opção abaixo:", view=VariacaoSelectView(variacoes), ephemeral=True,
+            )
+            return
+
         disp = await estoque_disponivel(produto)
         if disp is not None and disp <= 0:
             await interaction.response.send_message("❌ Esse produto está esgotado no momento.", ephemeral=True)
@@ -336,6 +440,7 @@ class TicketCompraView(View):
             await interaction.response.send_message("Esse pedido não está mais aguardando pagamento.", ephemeral=True)
             return
 
+        pedido["status"] = "aguardando_confirmacao"
         await database.db_update("loja_pedidos", {"id": self.pedido_id}, {"status": "aguardando_confirmacao"})
 
         config = await database.get_config(str(interaction.guild.id)) or {}
@@ -352,18 +457,20 @@ class TicketCompraView(View):
         if produto:
             enviado_no_recibo = await _logar_pedido(
                 interaction.guild, config, pedido, produto, "💰 Comprador avisou que pagou", cor=0x3B82F6,
-                nota=f"{mencao_staff} confira e confirme abaixo.", view=view_confirmar,
+                nota=f"{mencao_staff} aguardando o comprovante do comprador.", view=view_confirmar,
             )
 
         if enviado_no_recibo:
             await interaction.response.send_message(
-                "✅ Beleza! Avisamos a staff — aguarde a confirmação por aqui."
+                "✅ Beleza! Agora **poste aqui neste canal o comprovante do pagamento** "
+                "(print ou foto) — assim que chegar, a staff já confirma mais rápido."
             )
         else:
             # sem canal de recibos configurado ainda — cai no comportamento antigo
             # (o botão aparece aqui mesmo) pra não travar o fluxo de compra.
             await interaction.response.send_message(
-                f"{mencao_staff} o comprador avisou que já pagou — confira e confirme abaixo.\n"
+                f"{mencao_staff} o comprador avisou que já pagou.\n"
+                f"📎 **Poste aqui o comprovante do pagamento** pra staff confirmar mais rápido.\n"
                 f"-# ⚠️ Configure o canal de recibos no painel pra centralizar isso por lá.",
                 view=view_confirmar,
             )
@@ -501,6 +608,8 @@ def registrar(bot):
             for produto in produtos:
                 if produto.get("mensagem_anuncio_id"):
                     continue
+                if produto.get("produto_pai_id"):
+                    continue  # variação (P/M/G, plano, etc) não vira anúncio próprio — quem publica é o produto-pai
                 canal_id = produto.get("canal_anuncio_id")
                 if not canal_id:
                     continue
@@ -511,7 +620,8 @@ def registrar(bot):
                 if not canal:
                     continue
                 disp = await estoque_disponivel(produto)
-                embed = montar_embed_produto(produto, disp)
+                variacoes = await buscar_variacoes(produto["id"])
+                embed = montar_embed_produto(produto, disp, variacoes)
                 view = ComprarView(produto["id"])
                 try:
                     msg = await canal.send(embed=embed, view=view)
@@ -578,6 +688,53 @@ def registrar(bot):
                     await _atualizar_anuncio_estoque(bot, produto["id"])
         except Exception as e:
             print(f"❌ Loja: erro atualizar_anuncios_estoque: {e}")
+
+    async def on_message_comprovante(message: discord.Message):
+        """Escuta os canais de ticket da loja: se o COMPRADOR postar uma
+        imagem enquanto o pedido está aguardando confirmação, guarda como
+        comprovante, atualiza o recibo (mesma mensagem, editada) e avisa
+        no ticket que já foi recebido."""
+        if message.author.bot or not message.guild or not message.attachments:
+            return
+
+        imagem = next(
+            (a for a in message.attachments if (a.content_type or "").startswith("image/")),
+            None,
+        )
+        if not imagem:
+            return
+
+        pedidos = await database.db_select("loja_pedidos", {
+            "canal_ticket_id": str(message.channel.id),
+            "status": "aguardando_confirmacao",
+        })
+        if not pedidos:
+            return
+        pedido = pedidos[0]
+
+        if str(message.author.id) != str(pedido["user_id"]):
+            return  # só o comprador conta como comprovante — staff pode postar o que quiser sem disparar isso
+        if pedido.get("comprovante_url"):
+            return  # já tem comprovante — não fica reprocessando toda mensagem nova
+
+        await database.db_update("loja_pedidos", {"id": pedido["id"]}, {"comprovante_url": imagem.url})
+        pedido["comprovante_url"] = imagem.url
+
+        config = await database.get_config(str(message.guild.id)) or {}
+        produto = await buscar_produto(pedido["produto_id"])
+        if produto:
+            view_confirmar = ConfirmarPagamentoView(pedido["id"])
+            await _logar_pedido(
+                message.guild, config, pedido, produto, "📎 Comprovante recebido", cor=0x3B82F6,
+                nota="Confira o comprovante abaixo e confirme.", view=view_confirmar,
+                comprovante_url=imagem.url,
+            )
+        try:
+            await message.reply("✅ Comprovante recebido! Aguarde a confirmação da staff por aqui.")
+        except Exception:
+            pass
+
+    bot.add_listener(on_message_comprovante, "on_message")
 
     async def registrar_views_persistentes():
         """Chamado 1x no on_ready do main.py — sem isso, os botões de
