@@ -8,7 +8,11 @@ from discord.ui import View, Button, Modal, TextInput, Select
 
 import database
 from loja.pix import gerar_qr_pix_bytes
-from loja.db_helpers import buscar_produto, buscar_pedido, estoque_disponivel, buscar_variacoes
+from loja.db_helpers import (
+    buscar_produto, buscar_pedido, estoque_disponivel, buscar_variacoes,
+    pedidos_do_ticket, produtos_comprariveis, checar_limite_pessoa,
+    validar_cupom, registrar_uso_cupom, buscar_cupom,
+)
 from logs import logar_evento
 
 TIMEOUT_PAGAMENTO_MINUTOS = 30
@@ -243,12 +247,14 @@ async def _entregar_produto(guild, membro, produto, pedido) -> str:
 
 class QuantidadeModal(Modal, title="Finalizar compra"):
     quantidade = TextInput(label="Quantidade", default="1", max_length=3, required=True)
+    cupom = TextInput(label="Cupom de desconto (opcional)", required=False, max_length=40)
     email = TextInput(label="E-mail (opcional, reforço de entrega)", required=False, max_length=100)
 
-    def __init__(self, produto: dict, estoque_disp):
+    def __init__(self, produto: dict, estoque_disp, ticket_existente: discord.TextChannel = None):
         super().__init__()
         self.produto = produto
         self.estoque_disp = estoque_disp
+        self.ticket_existente = ticket_existente  # se vier preenchido, é "adicionar ao carrinho" em vez de criar ticket novo
 
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
@@ -265,8 +271,28 @@ class QuantidadeModal(Modal, title="Finalizar compra"):
                 f"❌ Só temos {self.estoque_disp} unidade(s) disponível(is) agora.", ephemeral=True)
             return
 
+        erro_limite = await checar_limite_pessoa(self.produto, interaction.user.id, qtd)
+        if erro_limite:
+            await interaction.followup.send(erro_limite, ephemeral=True)
+            return
+
+        cupom_dict = None
+        valor_total = self.produto["preco_centavos"] * qtd
+        codigo_cupom = self.cupom.value.strip() if self.cupom.value else None
+        if codigo_cupom:
+            cupom_dict, valor_total, erro_cupom = await validar_cupom(interaction.guild.id, codigo_cupom, valor_total)
+            if erro_cupom:
+                await interaction.followup.send(f"⚠️ {erro_cupom} O pedido vai seguir sem o desconto.", ephemeral=True)
+                cupom_dict = None
+                valor_total = self.produto["preco_centavos"] * qtd
+
         email_val = self.email.value.strip() if self.email.value else None
-        await criar_ticket_compra(interaction, self.produto, qtd, email_val)
+        if self.ticket_existente:
+            await adicionar_item_ao_carrinho(
+                interaction, self.ticket_existente, self.produto, qtd, valor_total, cupom_dict, email_val,
+            )
+        else:
+            await criar_ticket_compra(interaction, self.produto, qtd, email_val, valor_total, cupom_dict)
 
 
 # ── View: seletor de variação (P/M/G, planos, etc) ────────────────────────────
@@ -299,6 +325,39 @@ class VariacaoSelectView(View):
     def __init__(self, variacoes: list[dict]):
         super().__init__(timeout=120)
         self.add_item(VariacaoSelect(variacoes))
+
+
+# ── View: seletor de produto pra adicionar num carrinho já aberto ────────────
+
+class ProdutoCarrinhoSelect(Select):
+    def __init__(self, produtos: list[dict], ticket_existente: discord.TextChannel):
+        self.ticket_existente = ticket_existente
+        options = [
+            discord.SelectOption(
+                label=(p.get("nome_variacao") or p["nome"])[:100],
+                value=str(p["id"]),
+                description=_formatar_reais(p["preco_centavos"]),
+            )
+            for p in produtos[:25]
+        ]
+        super().__init__(placeholder="Escolha um produto...", options=options)
+
+    async def callback(self, interaction: discord.Interaction):
+        produto = await buscar_produto(int(self.values[0]))
+        if not produto or not produto.get("ativo"):
+            await interaction.response.send_message("❌ Esse produto não está mais disponível.", ephemeral=True)
+            return
+        disp = await estoque_disponivel(produto)
+        if disp is not None and disp <= 0:
+            await interaction.response.send_message("❌ Esse produto está esgotado no momento.", ephemeral=True)
+            return
+        await interaction.response.send_modal(QuantidadeModal(produto, disp, ticket_existente=self.ticket_existente))
+
+
+class ProdutoCarrinhoSelectView(View):
+    def __init__(self, produtos: list[dict], ticket_existente: discord.TextChannel):
+        super().__init__(timeout=120)
+        self.add_item(ProdutoCarrinhoSelect(produtos, ticket_existente))
 
 
 # ── View: botão "Comprar" no anúncio (persistente) ───────────────────────────
@@ -335,7 +394,8 @@ class ComprarView(View):
 
 # ── Criação do ticket ─────────────────────────────────────────────────────────
 
-async def criar_ticket_compra(interaction: discord.Interaction, produto: dict, quantidade: int, email):
+async def criar_ticket_compra(interaction: discord.Interaction, produto: dict, quantidade: int, email,
+                               valor_total: int = None, cupom_dict: dict = None):
     guild = interaction.guild
     config = await database.get_config(str(guild.id)) or {}
 
@@ -367,7 +427,7 @@ async def criar_ticket_compra(interaction: discord.Interaction, produto: dict, q
             ephemeral=True)
         return
 
-    valor_total = produto["preco_centavos"] * quantidade
+    valor_total = valor_total if valor_total is not None else produto["preco_centavos"] * quantidade
     expira_em = datetime.now(timezone.utc) + timedelta(minutes=TIMEOUT_PAGAMENTO_MINUTOS)
 
     resultado = await database.db_insert("loja_pedidos", {
@@ -380,6 +440,7 @@ async def criar_ticket_compra(interaction: discord.Interaction, produto: dict, q
         "canal_ticket_id":       str(canal.id),
         "status":                "aguardando_pagamento",
         "expira_em":             expira_em.isoformat(),
+        "cupom_codigo":          cupom_dict["codigo"] if cupom_dict else None,
     })
     if not resultado:
         await interaction.followup.send("❌ Erro ao criar o pedido. Tenta de novo em instantes.", ephemeral=True)
@@ -387,9 +448,13 @@ async def criar_ticket_compra(interaction: discord.Interaction, produto: dict, q
         return
     pedido_id = resultado[0]["id"]
 
+    desconto_txt = ""
+    if cupom_dict:
+        desconto_txt = f" (cupom **{cupom_dict['codigo']}** aplicado 🎟️)"
+
     embed_pedido = discord.Embed(
         title=f"🧾 Pedido #{pedido_id}",
-        description=f"**{produto['nome']}** x{quantidade}",
+        description=f"**{produto['nome']}** x{quantidade}{desconto_txt}",
         color=0x5865F2,
     )
     embed_pedido.add_field(name="Valor total", value=_formatar_reais(valor_total), inline=True)
@@ -422,6 +487,110 @@ async def criar_ticket_compra(interaction: discord.Interaction, produto: dict, q
     await interaction.followup.send(f"✅ Pedido criado! Acesse {canal.mention}", ephemeral=True)
     await _logar_pedido(guild, config, resultado[0], produto, "🆕 Novo pedido criado", cor=0xF59E0B)
     await _atualizar_anuncio_estoque(interaction.client, produto["id"])
+    await _atualizar_resumo_carrinho(guild, canal)
+
+
+async def adicionar_item_ao_carrinho(interaction: discord.Interaction, canal: discord.TextChannel, produto: dict,
+                                      quantidade: int, valor_total: int, cupom_dict: dict, email):
+    """Acrescenta mais um item ao MESMO ticket (carrinho) — em vez de abrir
+    um canal novo, só cria mais uma linha de pedido presa ao ticket atual e
+    manda um novo Pix com o valor desse item."""
+    guild = interaction.guild
+    config = await database.get_config(str(guild.id)) or {}
+    expira_em = datetime.now(timezone.utc) + timedelta(minutes=TIMEOUT_PAGAMENTO_MINUTOS)
+
+    resultado = await database.db_insert("loja_pedidos", {
+        "guild_id":              str(guild.id),
+        "produto_id":            produto["id"],
+        "user_id":               str(interaction.user.id),
+        "quantidade":            quantidade,
+        "valor_total_centavos":  valor_total,
+        "email_comprador":       email,
+        "canal_ticket_id":       str(canal.id),
+        "status":                "aguardando_pagamento",
+        "expira_em":             expira_em.isoformat(),
+        "cupom_codigo":          cupom_dict["codigo"] if cupom_dict else None,
+    })
+    if not resultado:
+        await interaction.followup.send("❌ Erro ao adicionar o item. Tenta de novo em instantes.", ephemeral=True)
+        return
+    pedido_id = resultado[0]["id"]
+
+    desconto_txt = f" (cupom **{cupom_dict['codigo']}** aplicado 🎟️)" if cupom_dict else ""
+    embed_pedido = discord.Embed(
+        title=f"➕ Item adicionado — Pedido #{pedido_id}",
+        description=f"**{produto['nome']}** x{quantidade}{desconto_txt}",
+        color=0x5865F2,
+    )
+    embed_pedido.add_field(name="Valor desse item", value=_formatar_reais(valor_total), inline=True)
+
+    view_ticket = TicketCompraView(pedido_id)
+    chave_pix = config.get("loja_chave_pix")
+    if chave_pix:
+        try:
+            imagem_bytes, payload_texto = gerar_qr_pix_bytes(
+                chave_pix,
+                config.get("loja_nome_recebedor") or guild.name,
+                config.get("loja_cidade_recebedor") or "BR",
+                valor_total, txid="***",
+            )
+            arquivo_qr = discord.File(fp=io.BytesIO(imagem_bytes), filename="pix_qr.png")
+            embed_pedido.set_image(url="attachment://pix_qr.png")
+            await canal.send(embed=embed_pedido, file=arquivo_qr, view=view_ticket)
+            await canal.send(f"**Pix desse item (Copia e Cola):**\n```{payload_texto}```")
+        except Exception as e:
+            print(f"⚠️ Loja: erro ao gerar QR Pix do item adicional: {e}")
+            await canal.send(embed=embed_pedido, view=view_ticket)
+    else:
+        await canal.send(embed=embed_pedido, view=view_ticket)
+
+    await interaction.followup.send(f"✅ Item adicionado ao seu pedido em {canal.mention}!", ephemeral=True)
+    await _logar_pedido(guild, config, resultado[0], produto, "🆕 Item adicionado ao carrinho", cor=0xF59E0B)
+    await _atualizar_anuncio_estoque(interaction.client, produto["id"])
+    await _atualizar_resumo_carrinho(guild, canal)
+
+
+async def _atualizar_resumo_carrinho(guild: discord.Guild, canal: discord.TextChannel):
+    """Manda (ou edita) UMA única mensagem no topo lógico do ticket com o
+    resumo de todos os itens do carrinho e o total geral — só aparece
+    quando há mais de 1 item, pra não poluir compras simples."""
+    itens = await pedidos_do_ticket(canal.id)
+    itens_ativos = [p for p in itens if p["status"] != "cancelado"]
+    if len(itens_ativos) < 2:
+        return  # compra simples de 1 item — o embed do próprio pedido já basta
+
+    linhas = []
+    total = 0
+    for p in itens_ativos:
+        produto = await buscar_produto(p["produto_id"])
+        nome = produto["nome"] if produto else "Produto removido"
+        status_label = STATUS_LABELS.get(p["status"], p["status"])
+        linhas.append(f"**{nome}** x{p['quantidade']} — {_formatar_reais(p['valor_total_centavos'])} · {status_label}")
+        if p["status"] != "expirado":
+            total += p["valor_total_centavos"]
+
+    embed = discord.Embed(title="🛍️ Resumo do carrinho", description="\n".join(linhas), color=0x9B59B6)
+    embed.add_field(name="Total geral", value=_formatar_reais(total))
+    embed.set_footer(text=f"{len(itens_ativos)} item(ns) neste ticket")
+
+    msg_id = next((p.get("mensagem_resumo_id") for p in itens_ativos if p.get("mensagem_resumo_id")), None)
+    if msg_id:
+        try:
+            msg = await canal.fetch_message(int(msg_id))
+            await msg.edit(embed=embed)
+            return
+        except (discord.NotFound, discord.Forbidden):
+            pass
+        except Exception as e:
+            print(f"⚠️ Loja: erro ao editar resumo do carrinho: {e}")
+
+    try:
+        msg = await canal.send(embed=embed)
+        ids = [p["id"] for p in itens]
+        for pid in ids:
+            await database.db_update("loja_pedidos", {"id": pid}, {"mensagem_resumo_id": str(msg.id)})
+    except Exception as e:
+        print(f"⚠️ Loja: erro ao mandar resumo do carrinho: {e}")
 
 
 # ── View: botões dentro do ticket (Já paguei / Cancelar) — persistente ───────
@@ -431,6 +600,7 @@ class TicketCompraView(View):
         super().__init__(timeout=None)
         self.pedido_id = pedido_id
         self.ja_paguei_btn.custom_id = f"loja_ja_paguei:{pedido_id}"
+        self.adicionar_btn.custom_id = f"loja_add_carrinho:{pedido_id}"
         self.cancelar_btn.custom_id = f"loja_cancelar:{pedido_id}"
 
     @discord.ui.button(label="✅ Já paguei", style=discord.ButtonStyle.success)
@@ -440,40 +610,66 @@ class TicketCompraView(View):
             await interaction.response.send_message("Esse pedido não está mais aguardando pagamento.", ephemeral=True)
             return
 
-        pedido["status"] = "aguardando_confirmacao"
-        await database.db_update("loja_pedidos", {"id": self.pedido_id}, {"status": "aguardando_confirmacao"})
-
         config = await database.get_config(str(interaction.guild.id)) or {}
         cargo_staff_id = config.get("loja_cargo_staff")
         mencao_staff = f"<@&{cargo_staff_id}>" if cargo_staff_id else "@staff (nenhum cargo configurado)"
 
-        produto = await buscar_produto(pedido["produto_id"])
-        view_confirmar = ConfirmarPagamentoView(self.pedido_id)
+        # Carrinho: marca TODOS os itens desse ticket que ainda estão
+        # aguardando pagamento de uma vez só — o comprador não precisa
+        # clicar "já paguei" item por item.
+        itens_ticket = await pedidos_do_ticket(interaction.channel.id)
+        pendentes = [p for p in itens_ticket if p["status"] == "aguardando_pagamento"]
+        eh_carrinho = len([p for p in itens_ticket if p["status"] != "cancelado"]) > 1
 
-        # O botão de confirmar fica no canal de recibos — a staff resolve tudo
-        # por lá, sem precisar entrar no ticket de cada comprador, e o ticket
-        # em si fica só com o Pix (sem botão de admin aparecendo pro cliente).
-        enviado_no_recibo = False
-        if produto:
-            enviado_no_recibo = await _logar_pedido(
-                interaction.guild, config, pedido, produto, "💰 Comprador avisou que pagou", cor=0x3B82F6,
-                nota=f"{mencao_staff} aguardando o comprovante do comprador.", view=view_confirmar,
-            )
+        enviado_algum = False
+        for item in pendentes:
+            await database.db_update("loja_pedidos", {"id": item["id"]}, {"status": "aguardando_confirmacao"})
+            item["status"] = "aguardando_confirmacao"
+            produto_item = await buscar_produto(item["produto_id"])
+            if not produto_item:
+                continue
+            view_confirmar = ConfirmarPagamentoView(item["id"])
+            nota = f"{mencao_staff} aguardando o comprovante do comprador."
+            if eh_carrinho:
+                nota += f" (parte de um carrinho com {len(pendentes)} item(ns) avisado(s) agora)"
+            if await _logar_pedido(
+                interaction.guild, config, item, produto_item, "💰 Comprador avisou que pagou", cor=0x3B82F6,
+                nota=nota, view=view_confirmar,
+            ):
+                enviado_algum = True
 
-        if enviado_no_recibo:
+        await _atualizar_resumo_carrinho(interaction.guild, interaction.channel)
+
+        if enviado_algum:
             await interaction.response.send_message(
                 "✅ Beleza! Agora **poste aqui neste canal o comprovante do pagamento** "
                 "(print ou foto) — assim que chegar, a staff já confirma mais rápido."
             )
         else:
-            # sem canal de recibos configurado ainda — cai no comportamento antigo
-            # (o botão aparece aqui mesmo) pra não travar o fluxo de compra.
             await interaction.response.send_message(
                 f"{mencao_staff} o comprador avisou que já pagou.\n"
                 f"📎 **Poste aqui o comprovante do pagamento** pra staff confirmar mais rápido.\n"
-                f"-# ⚠️ Configure o canal de recibos no painel pra centralizar isso por lá.",
-                view=view_confirmar,
+                f"-# ⚠️ Configure o canal de recibos no painel pra centralizar isso por lá."
             )
+
+    @discord.ui.button(label="➕ Adicionar produto", style=discord.ButtonStyle.secondary)
+    async def adicionar_btn(self, interaction: discord.Interaction, button: Button):
+        pedido = await buscar_pedido(self.pedido_id)
+        if not pedido or pedido["status"] not in STATUS_ABERTOS:
+            await interaction.response.send_message("Esse ticket já foi encerrado.", ephemeral=True)
+            return
+        if str(interaction.user.id) != pedido["user_id"]:
+            await interaction.response.send_message("Só quem fez o pedido pode adicionar mais itens.", ephemeral=True)
+            return
+
+        produtos = await produtos_comprariveis(interaction.guild.id)
+        if not produtos:
+            await interaction.response.send_message("Não há mais produtos disponíveis pra adicionar.", ephemeral=True)
+            return
+        await interaction.response.send_message(
+            "Escolha mais um produto pra adicionar a esse pedido:",
+            view=ProdutoCarrinhoSelectView(produtos, interaction.channel), ephemeral=True,
+        )
 
     @discord.ui.button(label="❌ Cancelar", style=discord.ButtonStyle.danger)
     async def cancelar_btn(self, interaction: discord.Interaction, button: Button):
@@ -489,7 +685,7 @@ class TicketCompraView(View):
             return
 
         await database.db_update("loja_pedidos", {"id": self.pedido_id}, {"status": "cancelado"})
-        await interaction.response.send_message("🚫 Pedido cancelado. Esse canal vai fechar em instantes.")
+        pedido["status"] = "cancelado"
 
         produto = await buscar_produto(pedido["produto_id"])
         nota = None
@@ -498,10 +694,110 @@ class TicketCompraView(View):
         await _logar_pedido(interaction.guild, config, pedido, produto, "🚫 Pedido cancelado", cor=0xEF4444, nota=nota)
         await _atualizar_anuncio_estoque(interaction.client, pedido["produto_id"])
 
-        asyncio.create_task(_fechar_ticket(interaction.channel, delay=10))
+        # Só fecha o canal se não sobrou nenhum outro item aberto nesse
+        # carrinho — senão o comprador perderia o ticket dos outros itens.
+        itens_ticket = await pedidos_do_ticket(interaction.channel.id)
+        ainda_abertos = [p for p in itens_ticket if p["id"] != self.pedido_id and p["status"] in STATUS_ABERTOS]
+        await _atualizar_resumo_carrinho(interaction.guild, interaction.channel)
+
+        if ainda_abertos:
+            await interaction.response.send_message("🚫 Esse item foi cancelado. Os outros itens do carrinho continuam abertos.")
+        else:
+            await interaction.response.send_message("🚫 Pedido cancelado. Esse canal vai fechar em instantes.")
+            asyncio.create_task(_fechar_ticket(interaction.channel, delay=10))
 
 
 # ── View: botão de confirmação (só staff) — persistente ──────────────────────
+
+# ── Avaliação pós-compra (DM pro comprador depois da entrega) ────────────────
+
+def _estrelas(nota: int) -> str:
+    return "⭐" * nota + "☆" * (5 - nota)
+
+
+class AvaliacaoModal(Modal, title="Avaliar sua compra"):
+    nota = TextInput(label="Nota (de 1 a 5)", max_length=1, required=True, placeholder="5")
+    comentario = TextInput(label="Comentário (opcional)", required=False, max_length=300, style=discord.TextStyle.paragraph)
+
+    def __init__(self, pedido_id: int, produto_id: int, guild_id: int):
+        super().__init__()
+        self.pedido_id = pedido_id
+        self.produto_id = produto_id
+        self.guild_id = guild_id
+
+    async def on_submit(self, interaction: discord.Interaction):
+        try:
+            nota_val = int(self.nota.value.strip())
+            if not (1 <= nota_val <= 5):
+                raise ValueError
+        except ValueError:
+            await interaction.response.send_message("❌ A nota precisa ser um número de 1 a 5.", ephemeral=True)
+            return
+
+        existente = await database.db_select("loja_avaliacoes", {"pedido_id": self.pedido_id})
+        if existente:
+            await interaction.response.send_message("Você já avaliou essa compra — valeu! 🙏", ephemeral=True)
+            return
+
+        await database.db_insert("loja_avaliacoes", {
+            "guild_id": str(self.guild_id),
+            "pedido_id": self.pedido_id,
+            "produto_id": self.produto_id,
+            "user_id": str(interaction.user.id),
+            "nota": nota_val,
+            "comentario": self.comentario.value.strip() if self.comentario.value else None,
+        })
+        await interaction.response.send_message(f"✅ Valeu pela avaliação! {_estrelas(nota_val)}", ephemeral=True)
+
+        try:
+            guild = interaction.client.get_guild(self.guild_id)
+            config = await database.get_config(str(self.guild_id)) or {}
+            canal_id = config.get("loja_canal_avaliacoes")
+            if guild and canal_id:
+                canal = guild.get_channel(int(canal_id))
+                produto = await buscar_produto(self.produto_id)
+                if canal:
+                    embed = discord.Embed(
+                        title=f"{_estrelas(nota_val)}",
+                        description=self.comentario.value.strip() if self.comentario.value else None,
+                        color=0xF6C042,
+                    )
+                    embed.add_field(name="Produto", value=produto["nome"] if produto else "—", inline=True)
+                    embed.set_footer(text="Avaliação de compra na loja")
+                    await canal.send(embed=embed)
+        except Exception as e:
+            print(f"⚠️ Loja: erro ao publicar avaliação no canal: {e}")
+
+
+class AvaliacaoView(View):
+    def __init__(self, pedido_id: int, produto_id: int, guild_id: int):
+        super().__init__(timeout=None)
+        self.pedido_id = pedido_id
+        self.produto_id = produto_id
+        self.guild_id = guild_id
+        self.avaliar_btn.custom_id = f"loja_avaliar:{pedido_id}"
+
+    @discord.ui.button(label="⭐ Avaliar essa compra", style=discord.ButtonStyle.primary)
+    async def avaliar_btn(self, interaction: discord.Interaction, button: Button):
+        await interaction.response.send_modal(AvaliacaoModal(self.pedido_id, self.produto_id, self.guild_id))
+
+
+async def _pedir_avaliacao(membro: discord.Member, pedido: dict, produto: dict):
+    """Manda uma DM pro comprador pedindo pra avaliar a compra depois que o
+    produto foi entregue. Se a DM estiver fechada, só ignora — não é
+    bloqueante pro fluxo de confirmação."""
+    if not membro:
+        return
+    try:
+        embed = discord.Embed(
+            title="⭐ Como foi sua experiência?",
+            description=f"Sua compra de **{produto['nome']}** foi entregue. Conta pra gente como foi:",
+            color=0xF6C042,
+        )
+        await membro.send(embed=embed, view=AvaliacaoView(pedido["id"], pedido["produto_id"], int(pedido["guild_id"])))
+    except (discord.Forbidden, discord.HTTPException):
+        pass
+
 
 class ConfirmarPagamentoView(View):
     def __init__(self, pedido_id: int):
@@ -538,6 +834,11 @@ class ConfirmarPagamentoView(View):
             "confirmado_em": datetime.now(timezone.utc).isoformat(),
         })
 
+        if pedido.get("cupom_codigo"):
+            cupom = await buscar_cupom(interaction.guild.id, pedido["cupom_codigo"])
+            if cupom:
+                await registrar_uso_cupom(cupom["id"])
+
         membro = interaction.guild.get_member(int(pedido["user_id"]))
         resultado_entrega = await _entregar_produto(interaction.guild, membro, produto, pedido)
         await database.db_update("loja_pedidos", {"id": self.pedido_id}, {"status": "entregue"})
@@ -552,11 +853,25 @@ class ConfirmarPagamentoView(View):
         ticket_canal = interaction.guild.get_channel(int(pedido["canal_ticket_id"])) if pedido.get("canal_ticket_id") else None
         if ticket_canal and ticket_canal.id != interaction.channel.id:
             try:
-                await ticket_canal.send(f"✅ Pagamento confirmado! {resultado_entrega}\nEsse canal vai fechar em instantes.")
+                await ticket_canal.send(f"✅ Pagamento confirmado! {resultado_entrega}")
             except Exception:
                 pass
 
-        asyncio.create_task(_fechar_ticket(ticket_canal or interaction.channel, delay=30))
+        await _pedir_avaliacao(membro, pedido, produto)
+
+        # Só fecha o ticket se não sobrou nenhum outro item aberto nesse
+        # mesmo carrinho — senão os outros itens ainda em aberto ficam sem canal.
+        canal_ref = ticket_canal or interaction.channel
+        if canal_ref:
+            itens_ticket = await pedidos_do_ticket(canal_ref.id)
+            ainda_abertos = [p for p in itens_ticket if p["id"] != self.pedido_id and p["status"] in STATUS_ABERTOS]
+            await _atualizar_resumo_carrinho(interaction.guild, canal_ref)
+            if not ainda_abertos:
+                try:
+                    await canal_ref.send("Esse canal vai fechar em instantes.")
+                except Exception:
+                    pass
+                asyncio.create_task(_fechar_ticket(canal_ref, delay=30))
 
 
 # ── Setup: tasks + reidratação de views (chamado a partir do main.py) ────────
@@ -753,8 +1068,19 @@ def registrar(bot):
             for pedido in pedidos_aguardando_confirmacao:
                 bot.add_view(ConfirmarPagamentoView(pedido["id"]))
 
-            print(f"🛒 Loja: {len(produtos)} produto(s) e "
-                  f"{len(pedidos_aguardando_pagamento) + len(pedidos_aguardando_confirmacao)} ticket(s) reidratados.")
+            pedidos_entregues = await database.db_select("loja_pedidos", {"status": "entregue"}) or []
+            avaliacoes = await database.db_select("loja_avaliacoes", {}) or []
+            ids_avaliados = {a["pedido_id"] for a in avaliacoes}
+            avaliacoes_pendentes = 0
+            for pedido in pedidos_entregues:
+                if pedido["id"] in ids_avaliados:
+                    continue
+                bot.add_view(AvaliacaoView(pedido["id"], pedido["produto_id"], int(pedido["guild_id"])))
+                avaliacoes_pendentes += 1
+
+            print(f"🛒 Loja: {len(produtos)} produto(s), "
+                  f"{len(pedidos_aguardando_pagamento) + len(pedidos_aguardando_confirmacao)} ticket(s) e "
+                  f"{avaliacoes_pendentes} pedido(s) de avaliação reidratados.")
         except Exception as e:
             print(f"⚠️ Loja: erro ao reidratar views: {e}")
 
