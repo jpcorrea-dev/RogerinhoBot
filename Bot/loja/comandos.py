@@ -197,7 +197,10 @@ async def _atualizar_anuncio_estoque(bot, produto_id: int):
     except (discord.NotFound, discord.Forbidden):
         return
     except Exception as e:
-        print(f"⚠️ Loja: erro ao buscar mensagem do anúncio (produto {produto_id}): {e}")
+        msg_erro = str(e)
+        if len(msg_erro) > 180:
+            msg_erro = msg_erro[:180] + "... (resposta truncada — provável rate limit do Discord/Cloudflare)"
+        print(f"⚠️ Loja: erro ao buscar mensagem do anúncio (produto {produto_id}): {msg_erro}")
         return
 
     disp = await estoque_disponivel(produto)
@@ -652,7 +655,11 @@ class TicketCompraView(View):
 
         for item in abertos:
             await database.db_update("loja_pedidos", {"id": item["id"]}, {"status": "cancelado"})
-            await _atualizar_anuncio_estoque(interaction.client, item["produto_id"])
+        # Deduplica: se o carrinho tinha 2x do mesmo produto, atualiza o
+        # anúncio dele só 1 vez (evita rajada de requisições repetidas pro
+        # Discord, que pode disparar rate limit do Cloudflare).
+        for produto_id in {item["produto_id"] for item in abertos}:
+            await _atualizar_anuncio_estoque(interaction.client, produto_id)
 
         nota = None
         if str(interaction.user.id) != dono_id:
@@ -812,7 +819,11 @@ class ConfirmarPagamentoView(View):
             await database.db_update("loja_pedidos", {"id": pedido["id"]}, {"status": "entregue"})
             nomes_produtos.append(f"{produto['nome']} x{pedido['quantidade']}")
             resultados.append(f"**{produto['nome']}** x{pedido['quantidade']} — {resultado_entrega}")
-            await _atualizar_anuncio_estoque(interaction.client, pedido["produto_id"])
+
+        # Deduplica por produto (mesmo esquema do cancelar_btn) — evita
+        # buscar a mesma mensagem de anúncio várias vezes seguidas.
+        for produto_id in {p["produto_id"] for p in pendentes}:
+            await _atualizar_anuncio_estoque(interaction.client, produto_id)
 
         resumo_entrega = "\n".join(resultados)
         await interaction.followup.send(f"✅ Confirmado!\n{resumo_entrega}")
@@ -931,6 +942,7 @@ def registrar(bot):
             for status in STATUS_ABERTOS:
                 abertos.extend(await database.db_select("loja_pedidos", {"status": status}))
 
+            produtos_para_atualizar = set()
             for pedido in abertos:
                 expira_em_str = pedido.get("expira_em")
                 if not expira_em_str:
@@ -943,13 +955,13 @@ def registrar(bot):
                     continue
 
                 await database.db_update("loja_pedidos", {"id": pedido["id"]}, {"status": "expirado"})
+                produtos_para_atualizar.add(pedido["produto_id"])
 
                 guild = bot.get_guild(int(pedido["guild_id"]))
                 if guild:
                     config = await database.get_config(str(guild.id)) or {}
                     await _logar_ticket(guild, config, pedido["canal_ticket_id"],
                                         "⏰ Item expirado (sem pagamento)", cor=0x64748B)
-                    await _atualizar_anuncio_estoque(bot, pedido["produto_id"])
 
                 canal_id = pedido.get("canal_ticket_id")
                 if not canal_id:
@@ -969,6 +981,11 @@ def registrar(bot):
                     except Exception:
                         pass
                     asyncio.create_task(_fechar_ticket(canal, delay=10))
+
+            # Deduplica por produto (mesmo esquema do confirmar/cancelar) —
+            # evita rajada de fetch_message repetido pro mesmo anúncio.
+            for produto_id in produtos_para_atualizar:
+                await _atualizar_anuncio_estoque(bot, produto_id)
         except Exception as e:
             print(f"❌ Loja: erro expirar_pedidos_pendentes: {e}")
 
