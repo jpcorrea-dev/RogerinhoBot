@@ -14,6 +14,7 @@ from loja.db_helpers import (
     validar_cupom, registrar_uso_cupom, buscar_cupom,
 )
 from logs import logar_evento
+from rate_limiter import rate_limiter
 
 TIMEOUT_PAGAMENTO_MINUTOS = 30
 STATUS_ABERTOS = ("aguardando_pagamento", "aguardando_confirmacao")
@@ -193,6 +194,7 @@ async def _atualizar_anuncio_estoque(bot, produto_id: int):
         return
 
     try:
+        await rate_limiter.acquire()  # garante espaçamento GLOBAL entre chamadas ao Discord
         msg = await canal.fetch_message(int(produto["mensagem_anuncio_id"]))
     except (discord.NotFound, discord.Forbidden):
         return
@@ -218,6 +220,7 @@ async def _atualizar_anuncio_estoque(bot, produto_id: int):
         view.comprar_btn.style = discord.ButtonStyle.secondary
 
     try:
+        await rate_limiter.acquire()  # garante espaçamento GLOBAL entre chamadas ao Discord
         await msg.edit(embed=embed, view=view)
         bot.add_view(view, message_id=msg.id)
     except Exception as e:
@@ -924,6 +927,7 @@ def registrar(bot):
                 embed = montar_embed_produto(produto, disp, variacoes)
                 view = ComprarView(produto["id"])
                 try:
+                    await rate_limiter.acquire()  # garante espaçamento GLOBAL entre chamadas ao Discord
                     msg = await canal.send(embed=embed, view=view)
                     await database.db_update("loja_produtos", {"id": produto["id"]}, {"mensagem_anuncio_id": str(msg.id)})
                     bot.add_view(view, message_id=msg.id)

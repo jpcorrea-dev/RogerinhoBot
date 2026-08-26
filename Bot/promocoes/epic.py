@@ -10,6 +10,7 @@ from config import VERSAO
 from promocoes.limpeza import limpar_epic_por_lista
 from promocoes.config_helpers import resolver_canais_e_cargos
 from logs import logar_evento
+from rate_limiter import rate_limiter
 
 def registrar_tasks(bot):
 
@@ -72,8 +73,8 @@ def registrar_tasks(bot):
                         continue
                     try:
                         mencao = " ".join(f"<@&{cid}>" for cid in (cargos_ids or []) if cid) or None
+                        await rate_limiter.acquire()  # garante espaçamento GLOBAL entre servidores
                         await canal.send(content=mencao, embed=embed, view=view)
-                        await asyncio.sleep(1)
                     except discord.Forbidden:
                         print(f"⚠️ Epic: sem permissão no canal {cid} (guild {guild_id}) — configure permissões do bot.")
                         await logar_evento(bot, guild_id, "❌ Erro na promoção Epic",

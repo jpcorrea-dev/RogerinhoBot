@@ -8,6 +8,7 @@ from i18n import t
 from config import VERSAO
 from promocoes.config_helpers import resolver_canais_e_cargos
 from logs import logar_evento
+from rate_limiter import rate_limiter
 
 def registrar_tasks(bot):
 
@@ -141,8 +142,8 @@ def registrar_tasks(bot):
         
         mencao = " ".join(f"<@&{cid}>" for cid in (cargos_ids or []) if cid) or None
         content_final = " ".join(filter(None, [mencao, conteudo])) or None
+        await rate_limiter.acquire()  # garante espaçamento GLOBAL entre servidores
         await canal.send(content=content_final, embed=embed, view=view)
-        await asyncio.sleep(0.5)
 
     async def processar_promos(guild_id, canais_ids, jogos_todos, cargos_ids=None, generos_permitidos=None):
         try:
@@ -204,6 +205,7 @@ def registrar_tasks(bot):
                                         nome=nome_jogo, p_ant=f"{preco_antigo/100:.2f}",
                                         p_novo=f"{preco_novo_centavos/100:.2f}"),
                                     color=0xFF0000)
+                                await rate_limiter.acquire()  # garante espaçamento GLOBAL entre servidores
                                 await canal.send(embed=embed_fim)
                             except discord.Forbidden:
                                 print(f"⚠️ Steam: sem permissão no canal {cid} (guild {guild_id}) — configure permissões do bot.")
