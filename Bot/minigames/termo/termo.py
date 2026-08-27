@@ -138,152 +138,158 @@ def registrar(bot):
             "ativa":        True,
         }
 
-        # Manda imagem inicial com botão de desistir
-        buf     = gerar_frame([], 0, tamanho,
-                              mensagem=f"Adivinhe a palavra de {tamanho} letras! Digite no chat.")
-        arquivo = discord.File(fp=buf, filename="termo.png")
-        view    = TermoSairView(key, ctx.author)
-        msg     = await ctx.send(
-            f"🟩 **TERMO** — {tamanho} letras | {MAX_TENTATIVAS} tentativas\n"
-            f"Digite sua primeira palavra, {ctx.author.mention}!",
-            file=arquivo,
-            view=view,
-        )
-        partidas_termo[key]["message"] = msg
-
-        # Loop de jogo
-        def check(m):
-            return (
-                m.author == ctx.author
-                and m.channel == ctx.channel
-                and partidas_termo.get(key, {}).get("ativa", False)
+        try:
+            # Manda imagem inicial com botão de desistir
+            buf     = gerar_frame([], 0, tamanho,
+                                  mensagem=f"Adivinhe a palavra de {tamanho} letras! Digite no chat.")
+            arquivo = discord.File(fp=buf, filename="termo.png")
+            view    = TermoSairView(key, ctx.author)
+            msg     = await ctx.send(
+                f"🟩 **TERMO** — {tamanho} letras | {MAX_TENTATIVAS} tentativas\n"
+                f"Digite sua primeira palavra, {ctx.author.mention}!",
+                file=arquivo,
+                view=view,
             )
+            partidas_termo[key]["message"] = msg
 
-        while partidas_termo.get(key, {}).get("ativa", False):
-            estado = partidas_termo[key]
+            # Loop de jogo
+            def check(m):
+                return (
+                    m.author == ctx.author
+                    and m.channel == ctx.channel
+                    and partidas_termo.get(key, {}).get("ativa", False)
+                )
 
-            try:
-                resposta = await bot.wait_for("message", check=check, timeout=120)
-            except asyncio.TimeoutError:
+            while partidas_termo.get(key, {}).get("ativa", False):
+                estado = partidas_termo[key]
 
-                if key not in partidas_termo:
-                    return
+                try:
+                    resposta = await bot.wait_for("message", check=check, timeout=120)
+                except asyncio.TimeoutError:
+
+                    if key not in partidas_termo:
+                        return
                 
-                await ctx.send(f"⏰ {ctx.author.mention} Tempo esgotado! A palavra era **{palavra.upper()}**.")
-                partidas_termo.pop(key, None)
-                return
+                    await ctx.send(f"⏰ {ctx.author.mention} Tempo esgotado! A palavra era **{palavra.upper()}**.")
+                    partidas_termo.pop(key, None)
+                    return
 
-            chute = resposta.content.strip().lower()
+                chute = resposta.content.strip().lower()
 
-            # Tenta deletar mensagem do jogador
-            try:
-                await resposta.delete()
-            except Exception:
-                pass
-
-            # Valida tamanho
-            if len(normalizar(chute)) != tamanho:
-                aviso = await ctx.send(
-                    f"❌ A palavra deve ter **{tamanho} letras**!", delete_after=3
-                )
-                continue
-
-            # Valida que é só letras
-            if not chute.replace(" ", "").isalpha():
-                await ctx.send("❌ Use apenas letras!", delete_after=3)
-                continue
-
-            # Avalia
-            resultado = avaliar_tentativa(chute, palavra)
-            estado["tentativas"].append(resultado)
-            estado["tentativa_n"] += 1
-            n_tentativa = estado["tentativa_n"]
-
-            # Anima revelação
-            await animar_revelacao(
-                message         = estado["message"],
-                tentativas      = estado["tentativas"],
-                linha_revelada  = n_tentativa - 1,
-                n_letras        = tamanho,
-                tentativa_atual = n_tentativa,
-            )
-
-            # Verifica vitória
-            if all(c["estado"] == "verde" for c in resultado):
-                estado["ativa"] = False
-
-                # Calcula recompensas com bônus
-                base_pontos = RECOMPENSAS[tamanho]["pontos"]
-                base_coins  = RECOMPENSAS[tamanho]["coins"]
-                mult        = BONUS_TENTATIVAS.get(n_tentativa, 1.0)
-                pontos_final = int(base_pontos * mult)
-                coins_final  = int(base_coins  * mult)
-
-                # Salva pontos no ranking
-                rows_r = await database.db_select("ranking", {"user_id": user_id, "id_servidor": guild_id})
-                atual  = rows_r[0]["pontos"] if rows_r else 0
-                await database.db_insert("ranking", {
-                    "user_id": user_id, "id_servidor": guild_id,
-                    "nome": ctx.author.display_name, "pontos": atual + pontos_final
-                }, upsert=True)
-                await atualizar_hall_da_fama(bot, ctx.guild)
-
-                await adicionar_coins(user_id, coins_final, ctx.author.display_name)
-
-                carteira = await get_ou_criar_carteira(user_id, ctx.author.display_name)
-                rows_c   = await database.db_select("carteira_global", {"user_id": user_id})
-                if rows_c:
-                    atual_p = int(rows_c[0].get("partidas_jogadas") or 0)
-                    await database.db_update("carteira_global",
-                        {"user_id": user_id},
-                        {"partidas_jogadas": atual_p + 1})
-
-                # Mensagem de vitória
-                bonus_txt = f" (bônus {mult}x por acertar em {n_tentativa} tentativa{'s' if n_tentativa > 1 else ''}!)" if mult > 1 else ""
-                buf_final = gerar_frame(
-                    estado["tentativas"], n_tentativa, tamanho,
-                    mensagem=f"Parabéns! +{pontos_final} pts  +{coins_final} RC{bonus_txt}"
-                )
-                arquivo_final = discord.File(fp=buf_final, filename="termo.png")
+                # Tenta deletar mensagem do jogador
                 try:
-                    await estado["message"].edit(attachments=[arquivo_final])
+                    await resposta.delete()
                 except Exception:
                     pass
 
-                await ctx.send(
-                    f"🎉 {ctx.author.mention} acertou **{palavra.upper()}** em {n_tentativa} tentativa{'s' if n_tentativa > 1 else ''}!\n"
-                    f"**+{pontos_final} pontos** | **+{coins_final} Roger Coins**{bonus_txt}"
+                # Valida tamanho
+                if len(normalizar(chute)) != tamanho:
+                    aviso = await ctx.send(
+                        f"❌ A palavra deve ter **{tamanho} letras**!", delete_after=3
+                    )
+                    continue
+
+                # Valida que é só letras
+                if not chute.replace(" ", "").isalpha():
+                    await ctx.send("❌ Use apenas letras!", delete_after=3)
+                    continue
+
+                # Avalia
+                resultado = avaliar_tentativa(chute, palavra)
+                estado["tentativas"].append(resultado)
+                estado["tentativa_n"] += 1
+                n_tentativa = estado["tentativa_n"]
+
+                # Anima revelação
+                await animar_revelacao(
+                    message         = estado["message"],
+                    tentativas      = estado["tentativas"],
+                    linha_revelada  = n_tentativa - 1,
+                    n_letras        = tamanho,
+                    tentativa_atual = n_tentativa,
                 )
-                partidas_termo.pop(key, None)
-                return
 
-            # Verifica derrota
-            if n_tentativa >= MAX_TENTATIVAS:
-                estado["ativa"] = False
+                # Verifica vitória
+                if all(c["estado"] == "verde" for c in resultado):
+                    estado["ativa"] = False
 
-                buf_final = gerar_frame(
+                    # Calcula recompensas com bônus
+                    base_pontos = RECOMPENSAS[tamanho]["pontos"]
+                    base_coins  = RECOMPENSAS[tamanho]["coins"]
+                    mult        = BONUS_TENTATIVAS.get(n_tentativa, 1.0)
+                    pontos_final = int(base_pontos * mult)
+                    coins_final  = int(base_coins  * mult)
+
+                    # Salva pontos no ranking
+                    rows_r = await database.db_select("ranking", {"user_id": user_id, "id_servidor": guild_id})
+                    atual  = rows_r[0]["pontos"] if rows_r else 0
+                    await database.db_insert("ranking", {
+                        "user_id": user_id, "id_servidor": guild_id,
+                        "nome": ctx.author.display_name, "pontos": atual + pontos_final
+                    }, upsert=True)
+                    await atualizar_hall_da_fama(bot, ctx.guild)
+
+                    await adicionar_coins(user_id, coins_final, ctx.author.display_name)
+
+                    carteira = await get_ou_criar_carteira(user_id, ctx.author.display_name)
+                    rows_c   = await database.db_select("carteira_global", {"user_id": user_id})
+                    if rows_c:
+                        atual_p = int(rows_c[0].get("partidas_jogadas") or 0)
+                        await database.db_update("carteira_global",
+                            {"user_id": user_id},
+                            {"partidas_jogadas": atual_p + 1})
+
+                    # Mensagem de vitória
+                    bonus_txt = f" (bônus {mult}x por acertar em {n_tentativa} tentativa{'s' if n_tentativa > 1 else ''}!)" if mult > 1 else ""
+                    buf_final = gerar_frame(
+                        estado["tentativas"], n_tentativa, tamanho,
+                        mensagem=f"Parabéns! +{pontos_final} pts  +{coins_final} RC{bonus_txt}"
+                    )
+                    arquivo_final = discord.File(fp=buf_final, filename="termo.png")
+                    try:
+                        await estado["message"].edit(attachments=[arquivo_final])
+                    except Exception:
+                        pass
+
+                    await ctx.send(
+                        f"🎉 {ctx.author.mention} acertou **{palavra.upper()}** em {n_tentativa} tentativa{'s' if n_tentativa > 1 else ''}!\n"
+                        f"**+{pontos_final} pontos** | **+{coins_final} Roger Coins**{bonus_txt}"
+                    )
+                    partidas_termo.pop(key, None)
+                    return
+
+                # Verifica derrota
+                if n_tentativa >= MAX_TENTATIVAS:
+                    estado["ativa"] = False
+
+                    buf_final = gerar_frame(
+                        estado["tentativas"], n_tentativa, tamanho,
+                        mensagem=f"A palavra era: {palavra.upper()}"
+                    )
+                    arquivo_final = discord.File(fp=buf_final, filename="termo.png")
+                    try:
+                        await estado["message"].edit(attachments=[arquivo_final])
+                    except Exception:
+                        pass
+
+                    await ctx.send(
+                        f"💀 {ctx.author.mention} não acertou! A palavra era **{palavra.upper()}**."
+                    )
+                    partidas_termo.pop(key, None)
+                    return
+
+                # Continua — atualiza imagem com estado atual
+                buf_atual = gerar_frame(
                     estado["tentativas"], n_tentativa, tamanho,
-                    mensagem=f"A palavra era: {palavra.upper()}"
+                    mensagem=f"Tentativa {n_tentativa + 1}/{MAX_TENTATIVAS}"
                 )
-                arquivo_final = discord.File(fp=buf_final, filename="termo.png")
+                arquivo_atual = discord.File(fp=buf_atual, filename="termo.png")
                 try:
-                    await estado["message"].edit(attachments=[arquivo_final])
+                    await estado["message"].edit(attachments=[arquivo_atual])
                 except Exception:
                     pass
-
-                await ctx.send(
-                    f"💀 {ctx.author.mention} não acertou! A palavra era **{palavra.upper()}**."
-                )
-                partidas_termo.pop(key, None)
-                return
-
-            # Continua — atualiza imagem com estado atual
-            buf_atual = gerar_frame(
-                estado["tentativas"], n_tentativa, tamanho,
-                mensagem=f"Tentativa {n_tentativa + 1}/{MAX_TENTATIVAS}"
-            )
-            arquivo_atual = discord.File(fp=buf_atual, filename="termo.png")
-            try:
-                await estado["message"].edit(attachments=[arquivo_atual])
-            except Exception:
-                pass
+        finally:
+            # Garante que a partida NUNCA fique travada caso algo dê
+            # errado no meio do jogo (ex: erro transitório 503 do Discord) —
+            # sem isso, o usuário ficava impedido de jogar de novo pra sempre.
+            partidas_termo.pop(key, None)

@@ -188,7 +188,7 @@ def registrar(bot):
 
     @bot.command(name="ajuda")
     async def ajuda(ctx):
-        guild_id   = str(ctx.guild.id)
+        guild_id   = str(ctx.guild.id) if ctx.guild else "dm"
         is_premium = await verificar_premium(guild_id)
         await _enviar_ajuda(guild_id, ctx.author, ctx.send, is_premium)
 

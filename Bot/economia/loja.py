@@ -66,6 +66,9 @@ def registrar(bot):
     @bot.command(name="loja")
     @commands.cooldown(1, 10, commands.BucketType.user)
     async def loja(ctx):
+        if not ctx.guild:
+            await ctx.send("⚠️ Esse comando só funciona dentro de um servidor.")
+            return
         embed = await _montar_embed_loja(ctx.guild)
         await ctx.send(embed=embed, view=_view_dashboard())
 
