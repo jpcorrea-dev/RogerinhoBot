@@ -141,7 +141,21 @@ async def animar_revelacao(message, tentativas, linha_revelada, n_letras, tentat
     import asyncio
     import discord
 
-    for col in range(n_letras):
+    # O Discord só aceita ~5 edições / 5s na mesma mensagem. Editar uma vez
+    # por letra (como era antes) estourava esse limite em qualquer palavra
+    # de 5+ letras e enchia o log do Discloud de warnings 429.
+    #
+    # Em vez de revelar letra por letra, agrupamos a revelação em no máximo
+    # MAX_EDITS "saltos" de coluna, sempre terminando com a linha completa —
+    # a animação fica um pouco mais "em blocos" em palavras grandes, mas o
+    # visual de flip continua e some o rate limit.
+    MAX_EDITS = 4
+    passo = max(1, -(-n_letras // MAX_EDITS))  # divisão com arredondamento pra cima
+    colunas = list(range(passo - 1, n_letras, passo))
+    if colunas[-1] != n_letras - 1:
+        colunas.append(n_letras - 1)
+
+    for col in colunas:
         buf = gerar_frame(
             tentativas      = tentativas,
             tentativa_atual = tentativa_atual,
@@ -152,6 +166,6 @@ async def animar_revelacao(message, tentativas, linha_revelada, n_letras, tentat
         arquivo = discord.File(fp=buf, filename="termo.png")
         try:
             await message.edit(attachments=[arquivo])
-        except Exception:
+        except discord.HTTPException:
             pass
-        await asyncio.sleep(0.4)
+        await asyncio.sleep(0.9)
