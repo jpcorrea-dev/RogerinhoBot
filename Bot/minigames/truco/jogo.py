@@ -3,6 +3,7 @@ import asyncio
 from discord.ui import View, Button
 from minigames.truco.canvas import gerar_mesa, gerar_imagem_mao, montar_stats_rodada
 from minigames.truco.baralho import criar_baralho, forca_carta, carta_nome, VALORES
+from rate_limiter import rate_limiter
 
 PROXIMO_TRUCO = {
     "paulista": {1: 3, 3: 6, 6: 9, 9: 12},
@@ -118,15 +119,18 @@ class EstadoTruco:
         buf = await gerar_mesa(self, stats=stats)
         emb = discord.Embed(color=0x2E7D32).set_image(url="attachment://mesa.png")
         if self.mensagem_mesa is None:
+            await rate_limiter.acquire()  # espaçamento global entre chamadas ao Discord
             self.mensagem_mesa = await self.canal.send(
                 embed=emb, file=discord.File(fp=buf, filename="mesa.png")
             )
         else:
             try:
+                await rate_limiter.acquire()
                 await self.mensagem_mesa.edit(
                     embed=emb, attachments=[discord.File(fp=buf, filename="mesa.png")]
                 )
             except Exception:
+                await rate_limiter.acquire()
                 self.mensagem_mesa = await self.canal.send(
                     embed=emb, file=discord.File(fp=buf, filename="mesa.png")
                 )
@@ -565,12 +569,15 @@ async def _jogar_vaza(estado: EstadoTruco, pode_trucar: bool):
         jogador = estado.jogador_da_vez()
         pid     = str(jogador.id)
 
-        msg_vez = await estado.canal.send(f"🎴 **{jogador.mention}**, é sua vez!")
-        view = JogarCartaView(estado, jogador, msg_ref=msg_vez, pode_trucar=pode_trucar)
-        await msg_vez.edit(view=view)
+        view = JogarCartaView(estado, jogador, msg_ref=None, pode_trucar=pode_trucar)
+        await rate_limiter.acquire()
+        msg_vez = await estado.canal.send(f"🎴 **{jogador.mention}**, é sua vez!", view=view)
+        view.msg_ref = msg_vez
         await view.wait()
 
-        try: await msg_vez.delete()
+        try:
+            await rate_limiter.acquire()
+            await msg_vez.delete()
         except: pass
 
         if estado.encerrado:
@@ -581,12 +588,15 @@ async def _jogar_vaza(estado: EstadoTruco, pode_trucar: bool):
             if estado.encerrado or estado.correu:
                 return None
             
-            msg_vez2 = await estado.canal.send(f"🎴 **{jogador.mention}**, jogue sua carta!")
-            view2 = JogarCartaView(estado, jogador, msg_ref=msg_vez2, pode_trucar=False)
-            await msg_vez2.edit(view=view2)
+            view2 = JogarCartaView(estado, jogador, msg_ref=None, pode_trucar=False)
+            await rate_limiter.acquire()
+            msg_vez2 = await estado.canal.send(f"🎴 **{jogador.mention}**, jogue sua carta!", view=view2)
+            view2.msg_ref = msg_vez2
             await view2.wait()
             
-            try: await msg_vez2.delete()
+            try:
+                await rate_limiter.acquire()
+                await msg_vez2.delete()
             except: pass
             
             if estado.encerrado or estado.correu:

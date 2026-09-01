@@ -227,6 +227,12 @@ def registrar_task(bot):
             if not promo:
                 continue   # não está em promoção
 
+            # A pessoa pode ter marcado "só avisar quando ficar 100% grátis"
+            # ao adicionar o item pelo dashboard — nesse caso, ignora
+            # descontos que não sejam totais.
+            if item.get("so_gratis") and promo.get("desconto", 0) < 100:
+                continue
+
             # ── Busca guild e canal ────────────────────────────────────────────
             guild = bot.get_guild(int(guild_id)) if guild_id else None
             if not guild:
