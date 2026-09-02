@@ -1,4 +1,12 @@
+import time
 import database
+
+# Evita bater no Supabase toda vez que uma mensagem precisa ser traduzida —
+# o idioma de um servidor quase nunca muda, então cachear por alguns minutos
+# corta boa parte da latência de comandos que chamam t() várias vezes seguidas
+# (como a votação do Impostor, que chama t() antes de responder à interação).
+_cache_idioma: dict[str, tuple[str, float]] = {}
+_CACHE_IDIOMA_TTL = 300  # 5 minutos
 
 TEXTOS = {
     "pt": {
@@ -296,8 +304,22 @@ TEXTOS = {
 }
 
 async def obter_idioma(guild_id):
-    row = await database.get_config(str(guild_id))
-    return row["idioma"] if row and row.get("idioma") else "pt"
+    guild_id = str(guild_id)
+    agora = time.monotonic()
+
+    em_cache = _cache_idioma.get(guild_id)
+    if em_cache and (agora - em_cache[1] < _CACHE_IDIOMA_TTL):
+        return em_cache[0]
+
+    row = await database.get_config(guild_id)
+    idioma = row["idioma"] if row and row.get("idioma") else "pt"
+    _cache_idioma[guild_id] = (idioma, agora)
+    return idioma
+
+def invalidar_cache_idioma(guild_id):
+    """Chamar sempre que o idioma de um servidor for alterado (ex: /idioma),
+    senão o cache mantém o idioma antigo por até 5 minutos."""
+    _cache_idioma.pop(str(guild_id), None)
 
 async def t(guild_id, chave):
     idioma = await obter_idioma(guild_id)

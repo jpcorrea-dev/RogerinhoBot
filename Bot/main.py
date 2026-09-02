@@ -19,7 +19,7 @@ from discord import app_commands
 from minigames.blackjack import registrar as reg_blackjack
 
 import database
-from i18n import t, TEXTOS
+from i18n import t, TEXTOS, invalidar_cache_idioma
 from config import BASE_DIR
 
 import steam.perfil      as steam_perfil
@@ -215,6 +215,7 @@ async def idioma_slash(interaction: discord.Interaction, escolha: app_commands.C
     guild_id = str(interaction.guild_id)
     await database.db_insert("config_canais",
         {"guild_id": guild_id, "idioma": escolha.value}, upsert=True)
+    invalidar_cache_idioma(guild_id)  
     await interaction.response.send_message(TEXTOS[escolha.value]["idioma_alterado"])
 
 @idioma_slash.error

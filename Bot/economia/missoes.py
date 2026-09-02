@@ -16,6 +16,10 @@ def registrar(bot):
 
     @bot.command(name="missoes")
     async def missoes(ctx):
+        if ctx.guild is None:
+            await ctx.send("❌ Esse comando só funciona dentro de um servidor.")
+            return
+
         user_id  = str(ctx.author.id)
         guild_id = str(ctx.guild.id)
         hoje     = str(date.today())

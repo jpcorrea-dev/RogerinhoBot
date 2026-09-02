@@ -10,6 +10,10 @@ def registrar(bot):
 
     @bot.command(name="perfil")
     async def perfil(ctx):
+        if ctx.guild is None:
+            await ctx.send("❌ Esse comando só funciona dentro de um servidor.")
+            return
+
         usuario  = ctx.author
         user_id  = str(usuario.id)
         guild_id = str(ctx.guild.id)

@@ -5,6 +5,7 @@ from discord.ui import View, Button
 from i18n import t
 from config import banco
 from minigames.impostor.canvas import gerar_imagem_vitoria_final
+from rate_limiter import rate_limiter
 import database
 
 # ── Embed do Lobby ────────────────────────────────────────────────────────────
@@ -89,14 +90,17 @@ class VotacaoView(discord.ui.View):
         self.votos     = {}
 
     async def processar_voto(self, interaction: discord.Interaction, alvo_id: str):
+
+        await interaction.response.defer(ephemeral=True)
+
         ids_jogadores = [str(j.id) for j in self.jogadores]
         if str(interaction.user.id) not in ids_jogadores:
             msg = await t(self.guild_id, "nao_na_partida")
-            await interaction.response.send_message(msg, ephemeral=True)
+            await interaction.followup.send(msg, ephemeral=True)
             return
         if str(interaction.user.id) == alvo_id:
             msg = await t(self.guild_id, "auto_voto")
-            await interaction.response.send_message(msg, ephemeral=True)
+            await interaction.followup.send(msg, ephemeral=True)
             return
 
         ja_votou = interaction.user.id in self.votos
@@ -109,8 +113,9 @@ class VotacaoView(discord.ui.View):
                 child.label = f"{child.jogador_nome} ({total})"
 
         msg = await t(self.guild_id, "voto_alterado" if ja_votou else "voto_registrado")
-        await interaction.response.send_message(msg, ephemeral=True)
+        await interaction.followup.send(msg, ephemeral=True)
         try:
+            await rate_limiter.acquire()
             await interaction.message.edit(view=self)
         except Exception:
             pass
