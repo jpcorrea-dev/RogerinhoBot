@@ -79,6 +79,7 @@ def registrar(bot):
     # ── /status (independente, sem Pro) ──────────────────────────────────────
 
     @bot.tree.command(name="status", description="Central de status e latência do Rogerinho")
+    @app_commands.guild_only()
     @app_commands.checks.has_permissions(administrator=True)
     async def status_global(interaction: discord.Interaction):
         guild_id = str(interaction.guild_id)

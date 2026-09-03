@@ -62,6 +62,14 @@ intents.voice_states    = True  # necessário para check de voz
 
 bot = commands.Bot(command_prefix="r!", intents=intents, application_id=1489619045115494461)
 
+COMANDOS_PERMITIDOS_EM_DM = {"ajuda", "ativar-premium", "limpar-promos", "servidores"}
+
+@bot.check
+async def bloquear_comandos_de_prefixo_em_dm(ctx: commands.Context) -> bool:
+    if ctx.guild is None and ctx.command and ctx.command.name not in COMANDOS_PERMITIDOS_EM_DM:
+        raise commands.NoPrivateMessage()
+    return True
+
 partidas = {}
 
 # Exposto para o servidor Flask da API usar
@@ -119,6 +127,7 @@ async def keep_alive_api():
 # ── Assinatura do Premium ─────────────────────────────────────────────
 
 @bot.tree.command(name="premium", description="Adquira o Rogerinho Pro para este servidor")
+@app_commands.guild_only()
 async def premium(interaction: discord.Interaction):
     guild_id = str(interaction.guild_id)
 
@@ -206,6 +215,7 @@ async def premium(interaction: discord.Interaction):
 
 # ── Slash: /idioma ────────────────────────────────────────────────────────────
 @bot.tree.command(name="idioma", description="Configura o idioma do bot no servidor")
+@app_commands.guild_only()
 @app_commands.choices(escolha=[
     app_commands.Choice(name="Português (Brasil)", value="pt"),
     app_commands.Choice(name="English",            value="en")
@@ -226,6 +236,7 @@ async def idioma_slash_error(interaction: discord.Interaction, error):
 
 # ── Slash: /iniciar ───────────────────────────────────────────────────────────
 @bot.tree.command(name="iniciar", description="Inicia um jogo")
+@app_commands.guild_only()
 @app_commands.describe(
     modo="Modo do jogo",
     tipo_truco="Tipo do Truco (apenas para Truco)",
@@ -474,6 +485,10 @@ async def on_command_error(ctx: commands.Context, error: Exception):
 
     if isinstance(error, (commands.MissingPermissions, commands.BotMissingPermissions)):
         await ctx.send("🚫 Você (ou eu) não tem permissão pra isso.", delete_after=6)
+        return
+
+    if isinstance(error, commands.NoPrivateMessage):
+        await ctx.send("❌ Esse comando só funciona dentro de um servidor, não aqui no privado.", delete_after=8)
         return
 
     if isinstance(error, commands.CheckFailure):

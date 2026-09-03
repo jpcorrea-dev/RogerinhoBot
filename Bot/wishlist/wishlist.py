@@ -212,6 +212,7 @@ def registrar(bot):
         name="wishlist",
         description="Gerencie sua lista de jogos — avisa quando entrar em promoção"
     )
+    @app_commands.guild_only()
     async def wishlist(interaction: discord.Interaction):
         user_id  = str(interaction.user.id)
         guild_id = str(interaction.guild_id)

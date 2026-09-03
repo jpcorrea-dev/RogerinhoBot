@@ -587,10 +587,17 @@ class TicketCompraView(View):
 
     @discord.ui.button(label="✅ Já paguei", style=discord.ButtonStyle.success)
     async def ja_paguei_btn(self, interaction: discord.Interaction, button: Button):
+        # Defer logo de cara: o que vem depois (vários updates no banco,
+        # editar a mensagem do ticket, logar no canal de pedidos) pode
+        # passar dos 3s que o Discord dá pra responder, e a interação
+        # expira ("Unknown interaction", 404) — igual aconteceu no
+        # cancelar_btn.
+        await interaction.response.defer()
+
         itens = await pedidos_do_ticket(self.canal_id)
         pendentes = [p for p in itens if p["status"] == "aguardando_pagamento"]
         if not pendentes:
-            await interaction.response.send_message("Não há nada pendente de pagamento nesse ticket.", ephemeral=True)
+            await interaction.followup.send("Não há nada pendente de pagamento nesse ticket.", ephemeral=True)
             return
 
         config = await database.get_config(str(interaction.guild.id)) or {}
@@ -610,12 +617,12 @@ class TicketCompraView(View):
         await _atualizar_mensagem_ticket(interaction.guild, interaction.channel, config)
 
         if enviado:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 "✅ Beleza! Agora **poste aqui neste canal o comprovante do pagamento** "
                 "(print ou foto) — assim que chegar, a staff já confirma mais rápido."
             )
         else:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 f"{mencao_staff} o comprador avisou que já pagou.\n"
                 f"📎 **Poste aqui o comprovante do pagamento** pra staff confirmar mais rápido.\n"
                 f"-# ⚠️ Configure o canal de recibos no painel pra centralizar isso por lá.",
@@ -643,17 +650,26 @@ class TicketCompraView(View):
 
     @discord.ui.button(label="❌ Cancelar", style=discord.ButtonStyle.danger)
     async def cancelar_btn(self, interaction: discord.Interaction, button: Button):
+        # Mesmo motivo do ja_paguei_btn: sem o defer, o update no banco +
+        # atualizar anúncio + logar no canal facilmente passa dos 3s, a
+        # interação expira e o followup.send quebra com "Unknown
+        # interaction" — foi exatamente isso que apareceu nos logs. Com
+        # isso o pedido cancelava certinho, mas a pessoa não via
+        # confirmação nenhuma e o canal do ticket nunca fechava sozinho
+        # (a linha do _fechar_ticket nem chegava a rodar).
+        await interaction.response.defer()
+
         itens = await pedidos_do_ticket(self.canal_id)
         abertos = [p for p in itens if p["status"] in STATUS_ABERTOS]
         if not abertos:
-            await interaction.response.send_message("Esse pedido já foi encerrado.", ephemeral=True)
+            await interaction.followup.send("Esse pedido já foi encerrado.", ephemeral=True)
             return
 
         config = await database.get_config(str(interaction.guild.id)) or {}
         eh_staff = _eh_staff_da_loja(config, interaction.user)
         dono_id = itens[0]["user_id"]
         if str(interaction.user.id) != dono_id and not eh_staff:
-            await interaction.response.send_message("Só quem fez o pedido (ou o staff) pode cancelar.", ephemeral=True)
+            await interaction.followup.send("Só quem fez o pedido (ou o staff) pode cancelar.", ephemeral=True)
             return
 
         for item in abertos:
@@ -669,7 +685,7 @@ class TicketCompraView(View):
             nota = f"Cancelado pela staff: {interaction.user.mention}"
         await _logar_ticket(interaction.guild, config, self.canal_id, "🚫 Pedido cancelado", cor=0xEF4444, nota=nota)
 
-        await interaction.response.send_message("🚫 Pedido cancelado. Esse canal vai fechar em instantes.")
+        await interaction.followup.send("🚫 Pedido cancelado. Esse canal vai fechar em instantes.")
         asyncio.create_task(_fechar_ticket(interaction.channel, delay=10))
 
 

@@ -382,6 +382,7 @@ def registrar(bot):
         name        = "blackjack",
         description = "🃏 Jogue Blackjack contra o dealer Rogerinho!"
     )
+    @app_commands.guild_only()
     @app_commands.describe(aposta="Quantidade de Roger Coins para apostar")
     async def blackjack(interaction: discord.Interaction, aposta: int):
         user_id  = str(interaction.user.id)

@@ -194,7 +194,7 @@ def registrar(bot):
 
     @bot.tree.command(name="ajuda", description="📖 Veja todos os comandos do Rogerinho")
     async def ajuda_slash(interaction: discord.Interaction):
-        guild_id   = str(interaction.guild_id)
+        guild_id   = str(interaction.guild_id) if interaction.guild_id else "dm"
         is_premium = await verificar_premium(guild_id)
         await interaction.response.defer(ephemeral=False)
         # Agora o comando Slash reutiliza a estrutura centralizada sem duplicar código

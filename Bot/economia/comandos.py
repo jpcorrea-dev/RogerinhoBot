@@ -32,6 +32,7 @@ def registrar(bot):
         name="set-pts",
         description="Dá ou retira pontos de um membro no Hall da Fama (Pro)"
     )
+    @app_commands.guild_only()
     @app_commands.describe(
         membro="Membro que terá os pontos ajustados",
         quantidade="Quantidade de pontos (use negativo para remover, ex: -10)"
@@ -77,6 +78,7 @@ def registrar(bot):
         name="resetar",
         description="Apaga a pontuação de todos no Hall da Fama do servidor (Pro)"
     )
+    @app_commands.guild_only()
     @app_commands.checks.has_permissions(administrator=True)
     async def resetar(interaction: discord.Interaction):
         guild_id = str(interaction.guild_id)
