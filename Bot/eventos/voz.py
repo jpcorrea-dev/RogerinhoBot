@@ -42,5 +42,5 @@ def registrar_task(bot):
     async def before():
         await bot.wait_until_ready()
 
-    checar_voz.start()
+    bot.checar_voz = checar_voz
     return checar_voz

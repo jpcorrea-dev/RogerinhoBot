@@ -397,6 +397,7 @@ async def on_ready():
     if not bot.loja_publicar_produtos_pendentes.is_running(): bot.loja_publicar_produtos_pendentes.start()
     if not bot.loja_expirar_pedidos_pendentes.is_running():   bot.loja_expirar_pedidos_pendentes.start()
     if not bot.loja_atualizar_anuncios_estoque.is_running():  bot.loja_atualizar_anuncios_estoque.start()
+    if not bot.checar_voz.is_running():                       bot.checar_voz.start()
     await bot.loja_registrar_views_persistentes()
     await bot.change_presence(activity=discord.Game(name=f"r!ajuda || {VERSAO}"))
     try:
