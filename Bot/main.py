@@ -22,9 +22,6 @@ import database
 from i18n import t, TEXTOS, invalidar_cache_idioma
 from config import BASE_DIR
 
-import steam.perfil      as steam_perfil
-import steam.conquistas  as steam_conquistas
-
 import wishlist.wishlist as wl_cmd
 import wishlist.monitor  as wl_monitor
 
@@ -40,10 +37,8 @@ import comandos.ajuda     as cmd_ajuda
 import promocoes.steam    as promo_steam
 import promocoes.epic     as promo_epic
 import promocoes.comandos as promo_cmds
-import eventos.gartic     as ev_gartic
 import eventos.servidor   as ev_servidor
 import eventos.voz        as ev_voz
-import comandos.config_gartic as cmd_gartic
 from minigames.impostor.jogo import iniciar_jogo, LobbyView, criar_embed_lobby
 from minigames.termo.termo import registrar as registrar_termo
 from minigames.truco.jogo import iniciar_truco, LobbyTrucoView, criar_embed_lobby_truco
@@ -88,16 +83,12 @@ cmd_ajuda.registrar(bot)
 promo_steam.registrar_tasks(bot)
 promo_epic.registrar_tasks(bot)
 promo_cmds.registrar(bot)
-ev_gartic.registrar(bot)
 ev_servidor.registrar(bot)
 ev_voz.registrar_task(bot)
-cmd_gartic.registrar(bot)
 registrar_termo(bot)
 reg_blackjack(bot)
 eco_ranking.registrar(bot)
 eco_ranking_termo.registrar(bot)
-steam_perfil.registrar(bot)
-steam_conquistas.registrar_task(bot)
 wl_cmd.registrar(bot)
 wl_monitor.registrar_task(bot)
 
@@ -156,9 +147,7 @@ async def premium(interaction: discord.Interaction):
                 "a experiência da sua comunidade.\n\n"
                 "━━━━━━━━━━━━━━━━━━━━━━━━\n"
                 "**✅ Incluso no Rogerinho Pro:**\n"
-                                "・🎮 **Contagem automática do Gartic**\n"
-                "　Pontos computados em tempo real sem intervenção\n\n"
-                "・📊 **Gestão manual de pontos**\n"
+                                "・📊 **Gestão manual de pontos**\n"
                 "　`r!set-pts @usuário +/-X` — controle total do ranking\n\n"
                 "・🔄 **Reset de temporada**\n"
                 "　`r!resetar` — recomeça o ranking quando quiser\n\n"
