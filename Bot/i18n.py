@@ -37,7 +37,7 @@ TEXTOS = {
         "ajuda_economia_valor": "`r!perfil` - Veja seu perfil.\n`r!trabalhar` - Ganhe Roger Coins.\n`r!missoes` - Veja suas missões diárias.\n`/ranking-global` - Ranking global de Roger Coins.",
         
         "ajuda_config_nome": "⚙️ Configurações",
-        "ajuda_config_valor": "`/status` - Vê o estado atual do bot.\n`/idioma` - Altera a língua do bot.",
+        "ajuda_config_valor": "`/status` - Vê o estado atual do bot.\n`/idioma` - Altera a língua do bot.\n`/config steam canal` - Define o canal de conquistas Steam.",
 
         "ajuda_mini_nome": "🎮 Diversão e Minigames",
         "ajuda_mini_valor": (
@@ -72,6 +72,9 @@ TEXTOS = {
 
         "ajuda_premium_nome": "👑 Rogerinho Pro (Premium)",
         "ajuda_premium_valor": (
+        "`/gartic ativar` - Ativa contagem de pontos do Gartic.\n"
+        "`/gartic desativar` - Desativa contagem do Gartic.\n"
+        "`/gartic canal` - Define o canal monitorado.\n"
         "`/set-pts @nome valor` - Dá ou tira pontos no Hall.\n"
         "`/resetar` - Apaga a pontuação de todos no hall.\n"
         ),
@@ -92,6 +95,7 @@ TEXTOS = {
         "botao_steam": "🛒 Ver na Steam",
         "botao_epic": "🎮 Baixar na Epic",
         "pontos_minigame": "🏆 **Pontos do Minigame computados!**",
+        "pontos_gartic": "🏆 **Pontos do Gartic computados!**",
         "join_titulo": "🤖 Opa! Eu sou o Rogerinho!",
         "join_desc": "Acabei de chegar!\n\n❓ Use `r!ajuda` para ver tudo que eu faço.",
         "join_rodape": "Rogerinho — O bot que não estuda mas te ajuda.",
@@ -179,7 +183,7 @@ TEXTOS = {
         "ajuda_economia_valor": "`r!profile` - Check your profile.\n`r!work` - Earn Roger Coins.\n`r!missions` - Check your daily missions.\n`/ranking-global` - Global Roger Coins ranking.",
 
         "ajuda_config_nome": "⚙️ Settings",
-        "ajuda_config_valor": "`/status` - Check bot status.\n`/idioma` - Change bot language.",
+        "ajuda_config_valor": "`/status` - Check bot status.\n`/idioma` - Change bot language.\n`/config steam canal` - Set Steam achievements channel.",
 
         "ajuda_mini_nome": "🎮 Fun and Minigames",
         "ajuda_mini_valor": (
@@ -213,13 +217,17 @@ TEXTOS = {
         "ajuda_premium_desc": "Use `/premium` to subscribe and unlock full potential!",
 
         "premium_embed_titulo": "👑 Become Rogerinho Pro",
-        "premium_embed_desc": "Take your server to the next level with:\n• Manual point management\n• Advanced logs\n• Priority support",
+        "premium_embed_desc": "Take your server to the next level with:\n• Unlimited Gartic counting\n• Advanced logs\n• Priority support",
         "botao_assinar": "Subscribe Now",
 
         "ajuda_premium_nome": "👑 Rogerinho Pro (Premium)",
         "ajuda_premium_valor": (
+        "`/gartic ativar` - Enable Gartic scoring.\n"
+        "`/gartic desativar` - Disable Gartic scoring.\n"
+        "`/gartic canal` - Set monitored channel.\n"
         "`/set-pts @name value` - Give or remove Hall points.\n"
         "`/resetar` - Reset everyone's score in the hall.\n"
+        "`/config steam canal` - Set Steam achievements channel."
         ),
         
         "ajuda_rodape": "Requested by {nome}",
@@ -238,6 +246,7 @@ TEXTOS = {
         "botao_steam": "🛒 View on Steam",
         "botao_epic": "🎮 Download on Epic",
         "pontos_minigame": "🏆 **Minigame points computed!**",
+        "pontos_gartic": "🏆 **Gartic points computed!**",
         "join_titulo": "🤖 Hey! I'm Rogerinho!",
         "join_desc": "I just arrived!\n\n❓ Use `r!ajuda` to see everything I do.",
         "join_rodape": "Rogerinho — The bot that doesn't study but helps you.",

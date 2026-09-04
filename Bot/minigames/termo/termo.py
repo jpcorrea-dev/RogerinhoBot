@@ -9,7 +9,7 @@ import database
 from i18n import t
 from economia.moedas import adicionar_coins, get_ou_criar_carteira
 from minigames.termo.termo_canvas import gerar_frame, animar_revelacao
-from economia.hall import atualizar_hall_da_fama
+from economia.ranking_termo_global import somar_pontos_termo
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -220,14 +220,8 @@ def registrar(bot):
                     pontos_final = int(base_pontos * mult)
                     coins_final  = int(base_coins  * mult)
 
-                    # Salva pontos no ranking
-                    rows_r = await database.db_select("ranking", {"user_id": user_id, "id_servidor": guild_id})
-                    atual  = rows_r[0]["pontos"] if rows_r else 0
-                    await database.db_insert("ranking", {
-                        "user_id": user_id, "id_servidor": guild_id,
-                        "nome": ctx.author.display_name, "pontos": atual + pontos_final
-                    }, upsert=True)
-                    await atualizar_hall_da_fama(bot, ctx.guild)
+                    # Salva pontos no ranking GLOBAL do Termo (soma de todos os servidores)
+                    await somar_pontos_termo(user_id, ctx.author.display_name, pontos_final)
 
                     await adicionar_coins(user_id, coins_final, ctx.author.display_name)
 
