@@ -267,7 +267,7 @@ def registrar(bot):
                         f"🎉 {ctx.author.mention} acertou **{palavra.upper()}** em {n_tentativa} tentativa{'s' if n_tentativa > 1 else ''}!\n"
                         f"**+{pontos_final} pontos** | **+{coins_final} Roger Coins**{bonus_txt}"
                     )
-                    await reagir(msg_vitoria, "sorrisao", fallback="🎉")
+                    await reagir(msg_vitoria, "fofo", fallback="🎉")
                     partidas_termo.pop(key, None)
                     return
 
