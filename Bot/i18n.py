@@ -37,7 +37,7 @@ TEXTOS = {
         "ajuda_economia_valor": "`r!perfil` - Veja seu perfil.\n`r!trabalhar` - Ganhe Roger Coins.\n`r!missoes` - Veja suas missões diárias.\n`/ranking-global` - Ranking global de Roger Coins.",
         
         "ajuda_config_nome": "⚙️ Configurações",
-        "ajuda_config_valor": "`/status` - Vê o estado atual do bot.\n`/idioma` - Altera a língua do bot.\n`/config steam canal` - Define o canal de conquistas Steam.",
+        "ajuda_config_valor": "`/status` - Vê o estado atual do bot.\n`/idioma` - Altera a língua do bot.",
 
         "ajuda_mini_nome": "🎮 Diversão e Minigames",
         "ajuda_mini_valor": (
@@ -48,7 +48,8 @@ TEXTOS = {
         "`/iniciar modo:Truco tipo_truco:Mineiro formato:1x1` - Truco Mineiro 1x1.\n"
         "`/iniciar modo:Truco tipo_truco:Mineiro formato:2x2` - Truco Mineiro 2x2.\n"
         "`/blackjack` - Jogue Blackjack contra o bot.\n"
-        "`r!termo X` - Jogo de palavras (X = nº de letras)."
+        "`r!termo X` - Jogo de palavras (X = nº de letras).\n"
+        "`/termo-ranking` - Ranking global do Termo (todos os servidores)."
         ),
 
         "ajuda_truco_valor": "Use `/iniciar modo:Truco` para iniciar uma partida. Escolha o tipo e o formato abaixo:",
@@ -179,7 +180,7 @@ TEXTOS = {
         "ajuda_economia_valor": "`r!profile` - Check your profile.\n`r!work` - Earn Roger Coins.\n`r!missions` - Check your daily missions.\n`/ranking-global` - Global Roger Coins ranking.",
 
         "ajuda_config_nome": "⚙️ Settings",
-        "ajuda_config_valor": "`/status` - Check bot status.\n`/idioma` - Change bot language.\n`/config steam canal` - Set Steam achievements channel.",
+        "ajuda_config_valor": "`/status` - Check bot status.\n`/idioma` - Change bot language.",
 
         "ajuda_mini_nome": "🎮 Fun and Minigames",
         "ajuda_mini_valor": (
@@ -190,7 +191,8 @@ TEXTOS = {
         "`/iniciar mode:Truco tipo_truco:Mineiro formato:1x1` - Mineiro Truco 1v1.\n"
         "`/iniciar mode:Truco tipo_truco:Mineiro formato:2x2` - Mineiro Truco 2v2.\n"
         "`/blackjack` - Play Blackjack against the bot.\n"
-        "`r!termo X` - Word game (X = number of letters)."
+        "`r!termo X` - Word game (X = number of letters).\n"
+        "`/termo-ranking` - Global Termo ranking (all servers)."
         ),
 
         "ajuda_truco_valor": "Use `/iniciar mode:Truco` to start a match. Choose the type and format below:",
@@ -213,14 +215,13 @@ TEXTOS = {
         "ajuda_premium_desc": "Use `/premium` to subscribe and unlock full potential!",
 
         "premium_embed_titulo": "👑 Become Rogerinho Pro",
-        "premium_embed_desc": "Take your server to the next level with:\n• Manual point management\n• Season reset\n• Priority support",
+        "premium_embed_desc": "Take your server to the next level with:\n• Manual point management\n• Advanced logs\n• Priority support",
         "botao_assinar": "Subscribe Now",
 
         "ajuda_premium_nome": "👑 Rogerinho Pro (Premium)",
         "ajuda_premium_valor": (
         "`/set-pts @name value` - Give or remove Hall points.\n"
         "`/resetar` - Reset everyone's score in the hall.\n"
-        "`/config steam canal` - Set Steam achievements channel."
         ),
         
         "ajuda_rodape": "Requested by {nome}",

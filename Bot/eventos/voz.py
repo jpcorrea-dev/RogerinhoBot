@@ -1,46 +1,86 @@
-"""
-Rastreamento de tempo em canal de voz.
-
-Antes disso não existia NENHUM código chamando `atualizar_missao_voz`
-(economia/moedas.py) — a missão "Ficar 30 min em voz" nunca contava,
-mesmo com `intents.voice_states` ligado. Este módulo fecha essa lacuna
-com uma task periódica: a cada INTERVALO_MIN minutos, olha quem está
-em call em cada servidor e credita esses minutos.
-
-Abordagem por "varredura periódica" (em vez de guardar timestamp de
-entrada/saída em on_voice_state_update) foi escolhida de propósito:
-sobrevive a reinícios/deploys do bot sem perder progresso e sem
-precisar persistir estado extra.
-"""
-
+import time
+import discord
 from discord.ext import tasks
 from economia.moedas import atualizar_missao_voz
 
-INTERVALO_MIN = 5  # a cada quantos minutos os presentes em call recebem crédito
+INTERVALO_FLUSH_MIN = 10  # roda a cada X min pra quem fica muito tempo numa call sem sair
+
+# Sessões ativas: {(guild_id, user_id): timestamp do último minuto já computado}
+_sessoes_voz = {}
 
 
-def registrar_task(bot):
+def _em_call_valida(state: discord.VoiceState, guild: discord.Guild) -> bool:
+    """Só conta quem está num canal de voz de verdade (ignora canal AFK)."""
+    if state is None or state.channel is None:
+        return False
+    if guild.afk_channel and state.channel.id == guild.afk_channel.id:
+        return False
+    return True
 
-    @tasks.loop(minutes=INTERVALO_MIN)
-    async def checar_voz():
+
+async def _flush_usuario(guild_id: str, user_id: str, agora: float):
+    """Computa os minutos completos acumulados desde o último flush e atualiza a missão."""
+    inicio = _sessoes_voz.get((guild_id, user_id))
+    if inicio is None:
+        return
+    minutos = int((agora - inicio) // 60)
+    if minutos > 0:
+        try:
+            await atualizar_missao_voz(user_id, guild_id, minutos)
+        except Exception as e:
+            print(f"[VOZ] Erro ao atualizar missão de voz: {e}")
+        # Avança o marcador só pelos minutos já computados — o resto (segundos
+        # quebrados) continua contando pro próximo flush.
+        _sessoes_voz[(guild_id, user_id)] = inicio + minutos * 60
+
+
+def registrar(bot):
+
+    async def on_voice_state_update(member: discord.Member,
+                                     before: discord.VoiceState,
+                                     after: discord.VoiceState):
+        if member.bot:
+            return
+
+        guild_id = str(member.guild.id)
+        user_id  = str(member.id)
+        chave    = (guild_id, user_id)
+        agora    = time.time()
+
+        estava_em_call = _em_call_valida(before, member.guild)
+        esta_em_call   = _em_call_valida(after, member.guild)
+
+        if not estava_em_call and esta_em_call:
+            # Entrou numa call válida — começa a contar
+            _sessoes_voz.setdefault(chave, agora)
+
+        elif estava_em_call and not esta_em_call:
+            # Saiu (ou foi pro AFK) — fecha a sessão e computa o tempo
+            await _flush_usuario(guild_id, user_id, agora)
+            _sessoes_voz.pop(chave, None)
+
+        # Trocou de canal continuando em call válida -> não faz nada,
+        # o cronômetro da sessão simplesmente continua.
+
+    @tasks.loop(minutes=INTERVALO_FLUSH_MIN)
+    async def flush_voz():
+        agora = time.time()
+        for guild_id, user_id in list(_sessoes_voz.keys()):
+            await _flush_usuario(guild_id, user_id, agora)
+
+    async def popular_voz_atual(*_args):
+        """No (re)start do bot, resincroniza quem já está numa call — sem isso,
+        o tempo de quem já estava conectado antes do restart seria perdido."""
+        agora = time.time()
         for guild in bot.guilds:
-            afk_id = guild.afk_channel.id if guild.afk_channel else None
-
             for canal in guild.voice_channels:
-                if afk_id and canal.id == afk_id:
+                if guild.afk_channel and canal.id == guild.afk_channel.id:
                     continue
-
                 for membro in canal.members:
                     if membro.bot:
                         continue
-                    try:
-                        await atualizar_missao_voz(str(membro.id), str(guild.id), INTERVALO_MIN)
-                    except Exception as e:
-                        print(f"❌ Erro checar_voz ({membro.id}@{guild.id}): {e}")
+                    _sessoes_voz.setdefault((str(guild.id), str(membro.id)), agora)
 
-    @checar_voz.before_loop
-    async def before():
-        await bot.wait_until_ready()
-
-    bot.checar_voz = checar_voz
-    return checar_voz
+    bot.add_listener(on_voice_state_update, "on_voice_state_update")
+    bot.add_listener(popular_voz_atual, "on_ready")
+    bot.flush_voz = flush_voz

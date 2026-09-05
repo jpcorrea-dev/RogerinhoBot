@@ -29,7 +29,6 @@ class AjudaSelect(discord.ui.Select):
             discord.SelectOption(label="Promoções",    emoji="💰", value="promo"),
             discord.SelectOption(label="Economia",     emoji="🪙", value="economia"),
             discord.SelectOption(label="Loja",         emoji="🏪", value="loja"),
-            discord.SelectOption(label="Steam",        emoji="🎯", value="steam"),
             discord.SelectOption(label="Premium",      emoji="👑", value="premium"),
         ]
         if is_premium:
@@ -112,23 +111,6 @@ class AjudaSelect(discord.ui.Select):
                 name  = await t(self.guild_id, "ajuda_truco_mineiro_nome"),
                 value = await t(self.guild_id, "ajuda_truco_mineiro_valor"),
                 inline=False
-            )
-
-        elif self.values[0] == "steam":
-            embed.title = "🎯  Steam"
-            embed.color = 0x66C0F4
-            embed.description = (
-                "Conecte sua conta Steam e mostre sua vida gamer!\n\n"
-                "**🔗 Vincular conta**\n"
-                "`/steam conectar` — Cola o link do seu perfil Steam\n\n"
-                "**🃏 Card de perfil**\n"
-                "`/steam perfil` — Veja seu card com jogos recentes e nível\n"
-                "`/steam perfil @alguem` — Veja o card de outro usuário\n\n"
-                "**🏆 Conquistas**\n"
-                "O bot monitora suas conquistas automaticamente e posta no canal configurado.\n\n"
-                "**⚙️ Configuração (admin)**\n"
-                "`/config steam canal` — Define onde as conquistas serão anunciadas\n\n"
-                "> 🔒 Seu perfil Steam precisa ser **público** para funcionar."
             )
 
         elif self.values[0] == "premium":

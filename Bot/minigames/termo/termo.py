@@ -9,7 +9,7 @@ import database
 from i18n import t
 from economia.moedas import adicionar_coins, get_ou_criar_carteira
 from minigames.termo.termo_canvas import gerar_frame, animar_revelacao
-from economia.ranking_termo_global import somar_pontos_termo
+from economia.hall import atualizar_hall_da_fama
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -220,8 +220,14 @@ def registrar(bot):
                     pontos_final = int(base_pontos * mult)
                     coins_final  = int(base_coins  * mult)
 
-                    # Salva pontos no ranking GLOBAL do Termo (soma de todos os servidores)
-                    await somar_pontos_termo(user_id, ctx.author.display_name, pontos_final)
+                    # Salva pontos no ranking
+                    rows_r = await database.db_select("ranking", {"user_id": user_id, "id_servidor": guild_id})
+                    atual  = rows_r[0]["pontos"] if rows_r else 0
+                    await database.db_insert("ranking", {
+                        "user_id": user_id, "id_servidor": guild_id,
+                        "nome": ctx.author.display_name, "pontos": atual + pontos_final
+                    }, upsert=True)
+                    await atualizar_hall_da_fama(bot, ctx.guild)
 
                     await adicionar_coins(user_id, coins_final, ctx.author.display_name)
 
@@ -232,6 +238,17 @@ def registrar(bot):
                         await database.db_update("carteira_global",
                             {"user_id": user_id},
                             {"partidas_jogadas": atual_p + 1})
+
+                    # Ranking global do Termo (/termo-ranking) — soma cross-server
+                    rows_tg  = await database.db_select("termo_global", {"user_id": user_id})
+                    atual_v  = int(rows_tg[0].get("vitorias") or 0)     if rows_tg else 0
+                    atual_pt = int(rows_tg[0].get("pontos_termo") or 0) if rows_tg else 0
+                    await database.db_insert("termo_global", {
+                        "user_id": user_id,
+                        "nome": ctx.author.display_name,
+                        "vitorias": atual_v + 1,
+                        "pontos_termo": atual_pt + pontos_final,
+                    }, upsert=True)
 
                     # Mensagem de vitória
                     bonus_txt = f" (bônus {mult}x por acertar em {n_tentativa} tentativa{'s' if n_tentativa > 1 else ''}!)" if mult > 1 else ""

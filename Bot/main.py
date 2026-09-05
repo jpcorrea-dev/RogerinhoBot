@@ -32,13 +32,13 @@ import economia.loja      as eco_loja
 import loja.comandos      as loja_nova
 import economia.missoes   as eco_missoes
 import economia.ranking_global as eco_ranking
-import economia.ranking_termo_global as eco_ranking_termo
 import comandos.ajuda     as cmd_ajuda
 import promocoes.steam    as promo_steam
 import promocoes.epic     as promo_epic
 import promocoes.comandos as promo_cmds
 import eventos.servidor   as ev_servidor
 import eventos.voz        as ev_voz
+import minigames.termo.ranking_global as termo_ranking
 from minigames.impostor.jogo import iniciar_jogo, LobbyView, criar_embed_lobby
 from minigames.termo.termo import registrar as registrar_termo
 from minigames.truco.jogo import iniciar_truco, LobbyTrucoView, criar_embed_lobby_truco
@@ -84,30 +84,21 @@ promo_steam.registrar_tasks(bot)
 promo_epic.registrar_tasks(bot)
 promo_cmds.registrar(bot)
 ev_servidor.registrar(bot)
-ev_voz.registrar_task(bot)
+ev_voz.registrar(bot)
 registrar_termo(bot)
 reg_blackjack(bot)
 eco_ranking.registrar(bot)
-eco_ranking_termo.registrar(bot)
+termo_ranking.registrar(bot)
 wl_cmd.registrar(bot)
 wl_monitor.registrar_task(bot)
 
-# ── Task: limpar partidas antigas ─────────────────────────────────────────────
-@tasks.loop(hours=6)
-async def limpar_partidas():
-    try:
-        rows = await database.db_select("partidas_processadas")
-        if len(rows) > 1000:
-            # Mantém só os 500 mais recentes por guild
-            guilds = set(r["guild_id"] for r in rows)
-            for gid in guilds:
-                guild_rows = [r for r in rows if r["guild_id"] == gid]
-                if len(guild_rows) > 500:
-                    for r in guild_rows[500:]:
-                        await database.db_delete("partidas_processadas",
-                            {"mensagem_id": r["mensagem_id"], "guild_id": gid})
-    except Exception as e:
-        print(f"Erro limpar_partidas: {e}")
+
+async def _processar_comandos_prefixo(message: discord.Message):
+    if message.author == bot.user:
+        return
+    await bot.process_commands(message)
+
+bot.add_listener(_processar_comandos_prefixo, "on_message")
 
 # ── Task: Requisiçao API / Dashboard  ─────────────────────────────────────────────
 @tasks.loop(minutes=14)
@@ -147,7 +138,7 @@ async def premium(interaction: discord.Interaction):
                 "a experiência da sua comunidade.\n\n"
                 "━━━━━━━━━━━━━━━━━━━━━━━━\n"
                 "**✅ Incluso no Rogerinho Pro:**\n"
-                                "・📊 **Gestão manual de pontos**\n"
+                "・📊 **Gestão manual de pontos**\n"
                 "　`r!set-pts @usuário +/-X` — controle total do ranking\n\n"
                 "・🔄 **Reset de temporada**\n"
                 "　`r!resetar` — recomeça o ranking quando quiser\n\n"
@@ -391,13 +382,11 @@ async def on_ready():
     asyncio.create_task(_avisar_webhook_online())
     if not bot.verificar_promos_pagas.is_running():       bot.verificar_promos_pagas.start()
     if not bot.verificar_epic_gratis.is_running():        bot.verificar_epic_gratis.start()
-    if not limpar_partidas.is_running():                  limpar_partidas.start()
-    if not bot.monitorar_conquistas.is_running():         bot.monitorar_conquistas.start()
     if not bot.monitorar_wishlist.is_running():           bot.monitorar_wishlist.start()
+    if not bot.flush_voz.is_running():                    bot.flush_voz.start()
     if not bot.loja_publicar_produtos_pendentes.is_running(): bot.loja_publicar_produtos_pendentes.start()
     if not bot.loja_expirar_pedidos_pendentes.is_running():   bot.loja_expirar_pedidos_pendentes.start()
     if not bot.loja_atualizar_anuncios_estoque.is_running():  bot.loja_atualizar_anuncios_estoque.start()
-    if not bot.checar_voz.is_running():                       bot.checar_voz.start()
     await bot.loja_registrar_views_persistentes()
     await bot.change_presence(activity=discord.Game(name=f"r!ajuda || {VERSAO}"))
     try:
