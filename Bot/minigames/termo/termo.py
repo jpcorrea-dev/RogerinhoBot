@@ -10,6 +10,7 @@ from i18n import t
 from economia.moedas import adicionar_coins, get_ou_criar_carteira
 from minigames.termo.termo_canvas import gerar_frame, animar_revelacao
 from economia.hall import atualizar_hall_da_fama
+from utils.emojis import reagir
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -262,10 +263,11 @@ def registrar(bot):
                     except Exception:
                         pass
 
-                    await ctx.send(
+                    msg_vitoria = await ctx.send(
                         f"🎉 {ctx.author.mention} acertou **{palavra.upper()}** em {n_tentativa} tentativa{'s' if n_tentativa > 1 else ''}!\n"
                         f"**+{pontos_final} pontos** | **+{coins_final} Roger Coins**{bonus_txt}"
                     )
+                    await reagir(msg_vitoria, "sorrisao", fallback="🎉")
                     partidas_termo.pop(key, None)
                     return
 
@@ -283,9 +285,10 @@ def registrar(bot):
                     except Exception:
                         pass
 
-                    await ctx.send(
+                    msg_derrota = await ctx.send(
                         f"💀 {ctx.author.mention} não acertou! A palavra era **{palavra.upper()}**."
                     )
+                    await reagir(msg_derrota, "choraaao", fallback="💀")
                     partidas_termo.pop(key, None)
                     return
 

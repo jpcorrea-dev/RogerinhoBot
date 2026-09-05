@@ -12,6 +12,7 @@ from discord.ext import commands
 import database
 from economia.moedas import get_ou_criar_carteira, adicionar_coins
 from minigames.blackjack.canvas import gerar_mesa
+from utils.emojis import reagir
 
 # ── Baralho Blackjack ─────────────────────────────────────────────────────────
 # Usa as cartas do truco + 8, 9, 10 se existirem; se não, 8/9/10 têm valor normal
@@ -231,6 +232,14 @@ class BlackjackView(discord.ui.View):
             wait=True # Garante que o objeto da mensagem seja retornado e salvo
         )
         view_novo.message = msg_novo # Salva a referência para o timeout apagar depois
+
+        if res in ("vitoria", "blackjack"):
+            await reagir(msg_novo, "sorrisao", fallback="🎉")
+        elif res == "derrota":
+            await reagir(msg_novo, "triste", fallback="💸")
+        else:  # empate
+            await reagir(msg_novo, "confirmado", fallback="🤝")
+
         self.stop()
 
     # Botões e Callbacks da Mesa principal

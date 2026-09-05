@@ -7,6 +7,7 @@ from eventos.boas_vindas_canvas import gerar_boas_vindas_canvas
 from promocoes.limpeza import limpar_promos_de_guild
 from economia.premium import verificar_premium
 from logs import logar_evento
+from utils.emojis import reagir
 
 async def _buscar_avatar(url: str) -> bytes:
     """Baixa o avatar do membro como bytes."""
@@ -187,7 +188,8 @@ def registrar(bot):
         fundo_url = config.get("fundo_boasvindas") or None
 
         if modo == "somente_texto":
-            await canal.send(content=msg)
+            msg_bv = await canal.send(content=msg)
+            await reagir(msg_bv, "festa", fallback="🎉")
             return
 
         # Customização visual do canvas — exclusiva Pro
@@ -209,12 +211,14 @@ def registrar(bot):
         nome_arquivo = f"boas_vindas.{ext}"
 
         if modo == "simples":
-            await canal.send(content=msg, file=discord.File(fp=buf, filename=nome_arquivo))
+            msg_bv = await canal.send(content=msg, file=discord.File(fp=buf, filename=nome_arquivo))
+            await reagir(msg_bv, "festa", fallback="🎉")
         else:
             arquivo = discord.File(fp=buf, filename=nome_arquivo)
             embed   = discord.Embed(description=msg, color=cor_int)
             embed.set_image(url=f"attachment://{nome_arquivo}")
-            await canal.send(embed=embed, file=arquivo)
+            msg_bv  = await canal.send(embed=embed, file=arquivo)
+            await reagir(msg_bv, "festa", fallback="🎉")
 
     # ── Saída ─────────────────────────────────────────────────────────────────
 

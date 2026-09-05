@@ -1,0 +1,202 @@
+{
+  "feliz": {
+    "nome": "rogerinho_feliz",
+    "id": 1545761094025613374
+  },
+  "brincalhao": {
+    "nome": "rogerinho_brincalhao",
+    "id": 1545761071770378250
+  },
+  "sorriso_doce": {
+    "nome": "rogerinho_sorriso_doce",
+    "id": 1545761134810763314
+  },
+  "risada": {
+    "nome": "rogerinho_risada",
+    "id": 1545761131790864505
+  },
+  "descolado": {
+    "nome": "rogerinho_descolado",
+    "id": 1545761088639868968
+  },
+  "pensando": {
+    "nome": "rogerinho_pensando",
+    "id": 1545761124161560637
+  },
+  "confuso": {
+    "nome": "rogerinho_confuso",
+    "id": 1545761085464780831
+  },
+  "surpreso": {
+    "nome": "rogerinho_surpreso",
+    "id": 1545761138015215626
+  },
+  "timido": {
+    "nome": "rogerinho_timido",
+    "id": 1545761139001004134
+  },
+  "apaixonado": {
+    "nome": "rogerinho_apaixonado",
+    "id": 1545761062328991876
+  },
+  "chorando": {
+    "nome": "rogerinho_chorando",
+    "id": 1545761079798272050
+  },
+  "triste": {
+    "nome": "rogerinho_triste",
+    "id": 1545761142625009744
+  },
+  "manha": {
+    "nome": "rogerinho_manha",
+    "id": 1545761112895651840
+  },
+  "irritado": {
+    "nome": "rogerinho_irritado",
+    "id": 1545761107296391219
+  },
+  "furioso": {
+    "nome": "rogerinho_furioso",
+    "id": 1545761100325326918
+  },
+  "bocejando": {
+    "nome": "rogerinho_bocejando",
+    "id": 1545761067630854215
+  },
+  "apreensivo": {
+    "nome": "rogerinho_apreensivo",
+    "id": 1545761089743102064
+  },
+  "nervoso": {
+    "nome": "rogerinho_nervoso",
+    "id": 1545761119698685972
+  },
+  "receoso": {
+    "nome": "rogerinho_receoso",
+    "id": 1545761127001096353
+  },
+  "brilhando": {
+    "nome": "rogerinho_brilhando",
+    "id": 1545761070310887474
+  },
+  "joinha": {
+    "nome": "rogerinho_joinha",
+    "id": 1545761110760890429
+  },
+  "combinado": {
+    "nome": "rogerinho_combinado",
+    "id": 1545761082478694410
+  },
+  "confirmado": {
+    "nome": "rogerinho_confirmado",
+    "id": 1545761083644583938
+  },
+  "estiloso": {
+    "nome": "rogerinho_estiloso",
+    "id": 1545761069035950120
+  },
+  "festa": {
+    "nome": "rogerinho_festa",
+    "id": 1545761095724171264
+  },
+  "amei": {
+    "nome": "rogerinho_amei",
+    "id": 1545761059712012418
+  },
+  "carinho": {
+    "nome": "rogerinho_carinho",
+    "id": 1545761074786213968
+  },
+  "uau": {
+    "nome": "rogerinho_uau",
+    "id": 1545761143975313498
+  },
+  "sorrisao": {
+    "nome": "rogerinho_sorrisao",
+    "id": 1545761133233840158
+  },
+  "sorriso": {
+    "nome": "rogerinho_sorriso",
+    "id": 1545761065831239762
+  },
+  "aprovado": {
+    "nome": "rogerinho_aprovado",
+    "id": 1545761064929595442
+  },
+  "reprovado": {
+    "nome": "rogerinho_reprovado",
+    "id": 1545761128683143209
+  },
+  "oi": {
+    "nome": "rogerinho_oi",
+    "id": 1545761121615618138
+  },
+  "parada": {
+    "nome": "rogerinho_parada",
+    "id": 1545761122857127988
+  },
+  "corado": {
+    "nome": "rogerinho_corado",
+    "id": 1545761088639868968
+  },
+  "cogitando": {
+    "nome": "rogerinho_cogitando",
+    "id": 1545761063629496320
+  },
+  "choro_leve": {
+    "nome": "rogerinho_choro_leve",
+    "id": 1545761081085927505
+  },
+  "choraaao": {
+    "nome": "rogerinho_choraaao",
+    "id": 1545761077801914420
+  },
+  "chocado": {
+    "nome": "rogerinho_chocado",
+    "id": 1545761076124328036
+  },
+  "mente_explodida": {
+    "nome": "rogerinho_mente_explodida",
+    "id": 1545761115785531523
+  },
+  "trabalhando": {
+    "nome": "rogerinho_trabalhando",
+    "id": 1545761141068927086
+  },
+  "estudando": {
+    "nome": "rogerinho_estudando",
+    "id": 1545761094025613374
+  },
+  "cafe": {
+    "nome": "rogerinho_cafe",
+    "id": 1545761073171267584
+  },
+  "investigando": {
+    "nome": "rogerinho_investigando",
+    "id": 1545761106713378916
+  },
+  "suporte": {
+    "nome": "rogerinho_suporte",
+    "id": 1545761136308391987
+  },
+  "escrevendo": {
+    "nome": "rogerinho_escrevendo",
+    "id": 1545761091236397208
+  },
+  "positivo": {
+    "nome": "rogerinho_positivo",
+    "id": 1545761125621043291
+  },
+  "rezando": {
+    "nome": "rogerinho_rezando",
+    "id": 1545761130209607751
+  },
+  "fofo": {
+    "nome": "rogerinho_fofo",
+    "id": 1545761097141723216
+  },
+  "gamer": {
+    "nome": "rogerinho_gamer",
+    "id": 1545761104943386674
+  }
+}
