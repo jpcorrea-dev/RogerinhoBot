@@ -38,8 +38,8 @@ def gerar_forca(palavra, descobertas, erros, letras_usadas):
 
     draw.rounded_rectangle((18, 18, W - 18, H - 18), radius=28, fill=PAINEL, outline=BORDA, width=2)
     draw.rounded_rectangle((42, 42, W - 42, 118), radius=16, fill=(21, 27, 40), outline=(52, 62, 83), width=2)
-    draw.text((72, 59), "FORCA", font=carregar_fonte(42), fill=DOURADO)
-    draw.text((72, 91), "Descubra a palavra antes que o boneco seja completado", font=carregar_fonte(18), fill=SUAVE)
+    draw.text((72, 52), "FORCA", font=carregar_fonte(42), fill=DOURADO)
+    draw.text((72, 101), "Descubra a palavra antes que o boneco seja completado", font=carregar_fonte(18), fill=SUAVE)
     draw.text((W - 72, 66), f"{len(erros)} / 6 ERROS", font=carregar_fonte(22), fill=VERMELHO if erros else TEXTO, anchor="ra")
 
     # Estrutura da forca e boneco progressivo.

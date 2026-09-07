@@ -46,21 +46,25 @@ def registrar(bot):
 
         def _montar_botoes(self):
             self.clear_items()
-            for codigo in range(ord("a"), ord("z") + 1):
-                letra = chr(codigo)
-                botao = discord.ui.Button(
-                    label=letra.upper(),
-                    style=discord.ButtonStyle.secondary,
-                    row=(codigo - ord("a")) // 9,
-                    disabled=self.finalizada or letra in self.letras_usadas,
-                    custom_id=f"forca_{letra}",
+            for indice, letras in enumerate(("abcdefghijklm", "nopqrstuvwxyz")):
+                opcoes = [
+                    discord.SelectOption(
+                        label=letra.upper(), value=letra,
+                        description="Escolher esta letra"
+                    )
+                    for letra in letras if letra not in self.letras_usadas
+                ]
+                menu = discord.ui.Select(
+                    placeholder=f"Escolha uma letra ({'A-M' if indice == 0 else 'N-Z'})",
+                    options=opcoes or [discord.SelectOption(label="Todas usadas", value="_")],
+                    row=indice,
+                    disabled=self.finalizada or not opcoes,
+                    custom_id=f"forca_menu_{indice}",
                 )
-                if letra in self.letras_usadas:
-                    botao.style = discord.ButtonStyle.success if letra in self.letras else discord.ButtonStyle.danger
-                botao.callback = self._escolher(letra)
-                self.add_item(botao)
+                menu.callback = self._escolher_menu(menu)
+                self.add_item(menu)
             sair = discord.ui.Button(
-                label="Desistir", style=discord.ButtonStyle.danger, row=3,
+                label="Desistir", style=discord.ButtonStyle.danger, row=2,
                 disabled=self.finalizada, custom_id="forca_sair"
             )
             sair.callback = self._sair
@@ -85,33 +89,36 @@ def registrar(bot):
                 attachments=[arquivo], view=self
             )
 
-        def _escolher(self, letra):
+        def _escolher_menu(self, menu):
             async def callback(interaction):
                 if not self._pode_jogar(interaction):
                     await interaction.response.send_message(
                         "Esta partida não é sua ou já terminou.", ephemeral=True
                     )
                     return
-                self.letras_usadas.add(letra)
-                if letra in self.letras:
-                    self.descobertas.add(letra)
-                    texto = "Boa! A letra está na palavra."
-                else:
-                    self.erros.add(letra)
-                    texto = "Essa letra não aparece na palavra."
-                venceu = self.descobertas == self.letras
-                perdeu = len(self.erros) >= 6
-                if venceu or perdeu:
-                    self.finalizada = True
-                    self.stop()
-                    if venceu:
-                        await _premiar(self.ctx, 15)
-                        texto = f"Você venceu e ganhou **15 Roger Coins**. Palavra: **{self.palavra.upper()}**."
-                    else:
-                        texto = f"A forca caiu. A palavra era **{self.palavra.upper()}**."
-                await interaction.response.defer()
-                await self._atualizar(texto)
+                await self._processar_letra(interaction, menu.values[0])
             return callback
+
+        async def _processar_letra(self, interaction, letra):
+            self.letras_usadas.add(letra)
+            if letra in self.letras:
+                self.descobertas.add(letra)
+                texto = "Boa! A letra está na palavra."
+            else:
+                self.erros.add(letra)
+                texto = "Essa letra não aparece na palavra."
+            venceu = self.descobertas == self.letras
+            perdeu = len(self.erros) >= 6
+            if venceu or perdeu:
+                self.finalizada = True
+                self.stop()
+                if venceu:
+                    await _premiar(self.ctx, 15)
+                    texto = f"Você venceu e ganhou **15 Roger Coins**. Palavra: **{self.palavra.upper()}**."
+                else:
+                    texto = f"A forca caiu. A palavra era **{self.palavra.upper()}**."
+            await interaction.response.defer()
+            await self._atualizar(texto)
 
         async def _sair(self, interaction):
             if not self._pode_jogar(interaction):
