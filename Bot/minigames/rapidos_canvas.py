@@ -100,50 +100,6 @@ def gerar_forca(palavra, descobertas, erros, letras_usadas):
     return buf
 
 
-def gerar_roleta(cor_resultado, cor_aposta, venceu):
-    largura, altura = 1000, 620
-    img = Image.new("RGB", (largura, altura), (12, 14, 19))
-    draw = ImageDraw.Draw(img)
-    draw.rounded_rectangle((18, 18, largura - 18, altura - 18), radius=28, fill=(24, 27, 34), outline=(116, 91, 43), width=3)
-    texto_central(draw, (largura // 2, 58), "ROGERINHO CASINO", carregar_fonte(38), DOURADO)
-    texto_central(draw, (largura // 2, 94), "ROLETA", carregar_fonte(22), SUAVE)
-
-    cx, cy, raio = 350, 340, 220
-    draw.ellipse((cx - raio - 12, cy - raio - 12, cx + raio + 12, cy + raio + 12), fill=(8, 9, 12), outline=DOURADO, width=5)
-    draw.ellipse((cx - raio + 28, cy - raio + 28, cx + raio - 28, cy + raio - 28), fill=(18, 19, 23), outline=(185, 150, 69), width=3)
-
-    cores = []
-    for indice in range(37):
-        if indice == 0:
-            cores.append((43, 156, 91))
-        elif indice % 2:
-            cores.append((174, 35, 44))
-        else:
-            cores.append((18, 19, 23))
-    for indice, cor in enumerate(cores):
-        inicio = -90 + indice * (360 / 37)
-        fim = inicio + 360 / 37 + 0.8
-        draw.pieslice((cx - raio + 36, cy - raio + 36, cx + raio - 36, cy + raio - 36), inicio, fim, fill=cor, outline=(205, 180, 110), width=1)
-
-    draw.ellipse((cx - 74, cy - 74, cx + 74, cy + 74), fill=(28, 31, 38), outline=DOURADO, width=4)
-
-    # Ponteiro fixo no topo: indica a roleta, sem apontar para um número.
-    draw.polygon([(cx, cy - raio - 25), (cx - 16, cy - raio + 8), (cx + 16, cy - raio + 8)], fill=(255, 213, 91))
-
-    cor = (92, 200, 130) if cor_resultado == "verde" else (210, 47, 58) if cor_resultado == "vermelho" else (230, 230, 235)
-    draw.rounded_rectangle((650, 190, 920, 440), radius=22, fill=(17, 20, 27), outline=cor, width=3)
-    texto_central(draw, (785, 235), "SUA APOSTA", carregar_fonte(20), SUAVE)
-    texto_central(draw, (785, 285), cor_aposta.upper(), carregar_fonte(30), TEXTO)
-    texto_central(draw, (785, 350), "RESULTADO", carregar_fonte(20), SUAVE)
-    texto_central(draw, (785, 400), cor_resultado.upper(), carregar_fonte(34), cor)
-    texto_central(draw, (785, 455), "VOCÊ GANHOU" if venceu else "VOCÊ PERDEU", carregar_fonte(21), (92, 200, 130) if venceu else (220, 92, 92))
-
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    buf.seek(0)
-    return buf
-
-
 def gerar_painel(titulo, linhas, cor=DOURADO):
     img = Image.new("RGB", (900, 500), FUNDO)
     draw = ImageDraw.Draw(img)

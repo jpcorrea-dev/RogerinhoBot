@@ -53,7 +53,6 @@ TEXTOS = {
         "`r!numero` - Adivinhe um número de 1 a 100.\n"
         "`r!ppt pedra|papel|tesoura` - Pedra, papel e tesoura.\n"
         "`r!1d20` ou `r!2d20` - Role dados; o primeiro número é a quantidade e o segundo são os lados.\n"
-        "`r!roleta vermelho|preto|verde` - Aposte em uma cor na roleta.\n"
         "`r!moeda cara|coroa` - Aposte no resultado da moeda.\n"
         "`/termo-ranking` - Ranking global do Termo (todos os servidores)."
         ),
@@ -202,7 +201,6 @@ TEXTOS = {
         "`r!numero` - Guess a number from 1 to 100.\n"
         "`r!ppt rock|paper|scissors` - Rock, paper, scissors.\n"
         "`r!1d20` or `r!2d20` - Roll dice; the first number is the quantity and the second is the sides.\n"
-        "`r!roleta red|black|green` - Bet on a roulette color.\n"
         "`r!moeda heads|tails` - Bet on the coin result.\n"
         "`/termo-ranking` - Global Termo ranking (all servers)."
         ),

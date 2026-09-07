@@ -6,7 +6,7 @@ import discord
 from discord.ext import commands
 
 from economia.moedas import adicionar_coins
-from minigames.rapidos_canvas import gerar_forca, gerar_roleta
+from minigames.rapidos_canvas import gerar_forca
 from utils.emojis import emoji
 
 PALAVRAS_FORCA = [
@@ -238,36 +238,6 @@ def registrar(bot):
             await ctx.send(f"{emoji('confuso', '🤝')} Empate: os dois escolheram **{escolha}**.")
         else:
             await ctx.send(f"{emoji('triste', '😔')} Você perdeu. **{bot_escolha}** ganha de **{escolha}**.")
-
-    @bot.command(name="roleta")
-    async def roleta(ctx, aposta=None):
-        apostas = {
-            "vermelho": "vermelho", "red": "vermelho",
-            "preto": "preto", "black": "preto",
-            "verde": "verde", "green": "verde",
-        }
-        cor_aposta = apostas.get((aposta or "").lower())
-        if cor_aposta is None:
-            await ctx.send(
-                f"{emoji('pensando', '🎰')} Escolha uma cor: `r!roleta vermelho`, "
-                "`r!roleta preto` ou `r!roleta verde`."
-            )
-            return
-
-        cor = random.choices(
-            ("vermelho", "preto", "verde"), weights=(18, 18, 1), k=1
-        )[0]
-        venceu = cor == cor_aposta
-        premio = 30 if cor == "verde" else 10
-        if venceu:
-            await _premiar(ctx, premio)
-            mensagem = f"{emoji('festa', '🎉')} Você ganhou **{premio} Roger Coins**!"
-        else:
-            mensagem = f"{emoji('triste', '😔')} A cor sorteada não foi a sua."
-        await ctx.send(
-            f"{mensagem}\nVocê escolheu **{cor_aposta}**. Saiu **{cor}**.",
-            file=_arquivo(gerar_roleta(cor, cor_aposta, venceu), "roleta.png")
-        )
 
     @bot.command(name="moeda", aliases=["caracoroa"])
     async def cara_ou_coroa(ctx, palpite=None):
