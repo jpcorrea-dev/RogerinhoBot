@@ -7,10 +7,10 @@ from economia.moedas import adicionar_coins, atualizar_missao
 from utils.emojis import emoji
 
 MISSOES = [
-    {"campo": "jogou_partida",  "nome_pt": "Jogar 1 partida do Impostor", "nome_en": "Play 1 Impostor game", "meta": 1,  "coins": 30, "emoji": ("gamer", "🎮")},
-    {"campo": "usou_trabalhar", "nome_pt": "Usar r!trabalhar",            "nome_en": "Use r!trabalhar",      "meta": 1,  "coins": 20, "emoji": ("trabalhando", "💼")},
-    {"campo": "minutos_voz",    "nome_pt": "Ficar 30 min em voz",         "nome_en": "Stay 30 min in voice", "meta": 30, "coins": 25, "emoji": ("sorriso", "🎙️")},
-    {"campo": "pontos_dia",     "nome_pt": "Ganhar 10 pontos hoje",        "nome_en": "Earn 10 points today",  "meta": 10,  "coins": 35, "emoji": ("brilhando", "✨")},
+    {"campo": "jogou_partida",  "nome_pt": "Jogar 1 partida do Impostor", "nome_en": "Play 1 Impostor game", "meta": 1,  "coins": 30},
+    {"campo": "usou_trabalhar", "nome_pt": "Usar r!trabalhar",            "nome_en": "Use r!trabalhar",      "meta": 1,  "coins": 20},
+    {"campo": "minutos_voz",    "nome_pt": "Ficar 30 min em voz",         "nome_en": "Stay 30 min in voice", "meta": 30, "coins": 25},
+    {"campo": "pontos_dia",     "nome_pt": "Ganhar 10 pontos hoje",        "nome_en": "Earn 10 points today", "meta": 10,  "coins": 35},
 ]
 
 def registrar(bot):
@@ -56,15 +56,15 @@ def registrar(bot):
             concluida = progresso >= meta
 
             if concluida:
-                status = emoji("confirmado", "✅")
+                status = "Concluída"
                 if not row.get("coins_recebidas"):
                     coins_pendentes += missao["coins"]
             else:
-                status = f"{emoji('pensando', '⬜')} {progresso}/{meta}"
+                status = f"{progresso}/{meta}"
 
             embed.add_field(
-                name=f"{emoji(*missao['emoji'])} {status} {nome}",
-                value=f"Recompensa: **{missao['coins']} {emoji('joinha', '🪙')}**",
+                name=f"{status} — {nome}",
+                value=f"Recompensa: **{missao['coins']} Roger Coins**",
                 inline=False
             )
 
