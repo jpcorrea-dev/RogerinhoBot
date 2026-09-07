@@ -1,5 +1,4 @@
 import io
-import math
 import os
 from PIL import Image, ImageDraw, ImageFont
 
@@ -101,7 +100,7 @@ def gerar_forca(palavra, descobertas, erros, letras_usadas):
     return buf
 
 
-def gerar_roleta(numero, cor_resultado):
+def gerar_roleta(cor_resultado, cor_aposta, venceu):
     largura, altura = 1000, 620
     img = Image.new("RGB", (largura, altura), (12, 14, 19))
     draw = ImageDraw.Draw(img)
@@ -113,27 +112,31 @@ def gerar_roleta(numero, cor_resultado):
     draw.ellipse((cx - raio - 12, cy - raio - 12, cx + raio + 12, cy + raio + 12), fill=(8, 9, 12), outline=DOURADO, width=5)
     draw.ellipse((cx - raio + 28, cy - raio + 28, cx + raio - 28, cy + raio - 28), fill=(18, 19, 23), outline=(185, 150, 69), width=3)
 
-    cores = [(174, 35, 44) if indice % 2 else (18, 19, 23) for indice in range(37)]
+    cores = []
+    for indice in range(37):
+        if indice == 0:
+            cores.append((43, 156, 91))
+        elif indice % 2:
+            cores.append((174, 35, 44))
+        else:
+            cores.append((18, 19, 23))
     for indice, cor in enumerate(cores):
         inicio = -90 + indice * (360 / 37)
         fim = inicio + 360 / 37 + 0.8
         draw.pieslice((cx - raio + 36, cy - raio + 36, cx + raio - 36, cy + raio - 36), inicio, fim, fill=cor, outline=(205, 180, 110), width=1)
 
     draw.ellipse((cx - 74, cy - 74, cx + 74, cy + 74), fill=(28, 31, 38), outline=DOURADO, width=4)
-    texto_central(draw, (cx, cy), str(numero), carregar_fonte(48), (90, 220, 135) if numero == 0 else (238, 238, 238))
 
-    # Ponteiro dourado apontando para o resultado sorteado.
-    angulo = math.radians(-90 + (numero % 37) * (360 / 37))
-    ponta_x = cx + math.cos(angulo) * (raio - 22)
-    ponta_y = cy + math.sin(angulo) * (raio - 22)
-    draw.line((cx, cy, ponta_x, ponta_y), fill=(255, 213, 91), width=5)
-    draw.polygon([(ponta_x, ponta_y), (ponta_x - 12, ponta_y + 24), (ponta_x + 12, ponta_y + 24)], fill=(255, 213, 91))
+    # Ponteiro fixo no topo: indica a roleta, sem apontar para um número.
+    draw.polygon([(cx, cy - raio - 25), (cx - 16, cy - raio + 8), (cx + 16, cy - raio + 8)], fill=(255, 213, 91))
 
     cor = (92, 200, 130) if cor_resultado == "verde" else (210, 47, 58) if cor_resultado == "vermelho" else (230, 230, 235)
     draw.rounded_rectangle((650, 190, 920, 440), radius=22, fill=(17, 20, 27), outline=cor, width=3)
-    texto_central(draw, (785, 245), "RESULTADO", carregar_fonte(21), SUAVE)
-    texto_central(draw, (785, 320), str(numero), carregar_fonte(72), cor)
-    texto_central(draw, (785, 390), cor_resultado.upper(), carregar_fonte(26), cor)
+    texto_central(draw, (785, 235), "SUA APOSTA", carregar_fonte(20), SUAVE)
+    texto_central(draw, (785, 285), cor_aposta.upper(), carregar_fonte(30), TEXTO)
+    texto_central(draw, (785, 350), "RESULTADO", carregar_fonte(20), SUAVE)
+    texto_central(draw, (785, 400), cor_resultado.upper(), carregar_fonte(34), cor)
+    texto_central(draw, (785, 455), "VOCÊ GANHOU" if venceu else "VOCÊ PERDEU", carregar_fonte(21), (92, 200, 130) if venceu else (220, 92, 92))
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
