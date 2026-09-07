@@ -1,11 +1,13 @@
 import asyncio
 import random
+import re
 
 import discord
 from discord.ext import commands
 
 from economia.moedas import adicionar_coins
-from minigames.rapidos_canvas import gerar_forca, gerar_painel
+from minigames.rapidos_canvas import gerar_forca, gerar_roleta
+from utils.emojis import emoji
 
 PALAVRAS_FORCA = [
     "discord", "pipoca", "abacaxi", "aventura", "chocolate",
@@ -30,6 +32,31 @@ def _arquivo(buf, nome):
 def registrar(bot):
     partidas_forca = {}
     partidas_numero = {}
+
+    async def rolagem_de_dados(message):
+        if message.author.bot:
+            return
+        prefixo = bot.command_prefix if isinstance(bot.command_prefix, str) else "r!"
+        encontrado = re.fullmatch(
+            rf"{re.escape(prefixo)}(\d+)d(\d+)", message.content.strip().lower()
+        )
+        if not encontrado:
+            return
+        quantidade = int(encontrado.group(1))
+        lados = int(encontrado.group(2))
+        if not 1 <= quantidade <= 20 or not 2 <= lados <= 1000:
+            await message.channel.send(
+                f"{emoji('confuso', '⚠️')} Use entre 1 e 20 dados, com 2 a 1000 lados. Ex.: `r!2d20`."
+            )
+            return
+        resultados = [random.randint(1, lados) for _ in range(quantidade)]
+        lista = "  ".join(f"[{resultado}]" for resultado in resultados)
+        await message.channel.send(
+            f"{emoji('gamer', '🎲')} **{quantidade}d{lados}**\n"
+            f"Resultados: {lista}\nTotal: **{sum(resultados)}**"
+        )
+
+    bot.add_listener(rolagem_de_dados, "on_message")
 
     class ForcaView(discord.ui.View):
         def __init__(self, ctx, palavra, mensagem):
@@ -166,22 +193,20 @@ def registrar(bot):
         numero = random.randint(1, 100)
         tentativas = 0
         try:
-            painel = await ctx.send(file=_arquivo(gerar_painel(
-                "ADIVINHE O NUMERO", ["Escolha um palpite entre 1 e 100.", "Tentativas restantes: 7"]
-            ), "numero.png"))
+            painel = await ctx.send(
+                f"{emoji('pensando', '🔢')} Pensei em um número de **1 a 100**. Você tem 7 tentativas."
+            )
             while tentativas < 7:
-                await painel.edit(attachments=[_arquivo(gerar_painel(
-                    "ADIVINHE O NUMERO", [
-                        "Escolha um palpite entre 1 e 100.",
-                        f"Tentativas restantes: {7 - tentativas}",
-                    ]
-                ), "numero.png")])
+                await painel.edit(content=(
+                    f"{emoji('pensando', '🔢')} Escolha um número entre **1 e 100**. "
+                    f"Tentativas restantes: **{7 - tentativas}**."
+                ))
                 def check(mensagem_recebida):
                     return mensagem_recebida.author == ctx.author and mensagem_recebida.channel == ctx.channel
                 try:
                     resposta = await bot.wait_for("message", check=check, timeout=90)
                 except asyncio.TimeoutError:
-                    await ctx.send(f"Tempo esgotado. O número era **{numero}**.")
+                    await ctx.send(f"{emoji('bocejando', '⏰')} Tempo esgotado. O número era **{numero}**.")
                     return
                 if not resposta.content.strip().isdigit() or not 1 <= int(resposta.content.strip()) <= 100:
                     await ctx.send("Envie um número entre 1 e 100.", delete_after=4)
@@ -191,10 +216,10 @@ def registrar(bot):
                 if palpite == numero:
                     premio = max(5, 25 - (tentativas - 1) * 3)
                     await _premiar(ctx, premio)
-                    await ctx.send(f"Acertou em {tentativas} tentativa(s) e ganhou **{premio} Roger Coins**.")
+                    await ctx.send(f"{emoji('festa', '🎉')} Acertou em {tentativas} tentativa(s) e ganhou **{premio} Roger Coins**.")
                     return
-                await ctx.send(f"O número é **{'maior' if palpite < numero else 'menor'}** que {palpite}.", delete_after=5)
-            await ctx.send(f"Suas tentativas acabaram. O número era **{numero}**.")
+                await ctx.send(f"{emoji('pensando', '💡')} O número é **{'maior' if palpite < numero else 'menor'}** que {palpite}.", delete_after=5)
+            await ctx.send(f"{emoji('triste', '😔')} Suas tentativas acabaram. O número era **{numero}**.")
         finally:
             partidas_numero.pop(chave, None)
 
@@ -208,42 +233,31 @@ def registrar(bot):
         resultado = "EMPATE" if escolha == bot_escolha else "VITORIA" if (escolha, bot_escolha) in VITORIAS_PPT else "DERROTA"
         if resultado == "VITORIA":
             await _premiar(ctx, 8)
-        arquivo = _arquivo(gerar_painel("PEDRA, PAPEL E TESOURA", [
-            f"Você: {escolha.upper()}", f"Rogerinho: {bot_escolha.upper()}",
-            f"{resultado}  |  {'+8 Roger Coins' if resultado == 'VITORIA' else 'sem recompensa'}",
-        ], (83, 190, 125)), "ppt.png")
-        await ctx.send(file=arquivo)
-
-    @bot.command(name="dados")
-    async def dados(ctx, faces: str = "6"):
-        try:
-            lados = max(2, min(100, int(faces)))
-        except ValueError:
-            lados = 6
-        resultado = random.randint(1, lados)
-        await ctx.send(file=_arquivo(gerar_painel(
-            "ROLAGEM DE DADOS", [f"Dado: D{lados}", f"Resultado: {resultado}"], (100, 180, 240)
-        ), "dados.png"))
+            await ctx.send(f"{emoji('feliz', '🎉')} Você venceu! **{escolha}** ganha de **{bot_escolha}**. +8 Roger Coins.")
+        elif resultado == "EMPATE":
+            await ctx.send(f"{emoji('confuso', '🤝')} Empate: os dois escolheram **{escolha}**.")
+        else:
+            await ctx.send(f"{emoji('triste', '😔')} Você perdeu. **{bot_escolha}** ganha de **{escolha}**.")
 
     @bot.command(name="roleta")
     async def roleta(ctx):
         numero = random.randint(0, 36)
         cor = "verde" if numero == 0 else random.choice(("vermelho", "preto"))
-        await ctx.send(file=_arquivo(gerar_painel(
-            "ROLETA", [f"Número: {numero}", f"Cor: {cor.upper()}"],
-            (220, 92, 92) if cor == "vermelho" else (220, 220, 220)
-        ), "roleta.png"))
+        await ctx.send(
+            f"{emoji('uau', '🎰')} A roleta parou no **{numero} {cor}**.",
+            file=_arquivo(gerar_roleta(numero, cor), "roleta.png")
+        )
 
     @bot.command(name="moeda", aliases=["caracoroa"])
     async def cara_ou_coroa(ctx, palpite=None):
         resultado = random.choice(("cara", "coroa"))
         palpite = {"heads": "cara", "tails": "coroa"}.get((palpite or "").lower(), (palpite or "").lower())
-        linhas = [f"Resultado: {resultado.upper()}"]
         if palpite in ("cara", "coroa"):
             acertou = palpite == resultado
             if acertou:
                 await _premiar(ctx, 5)
-            linhas.append("Você acertou  |  +5 Roger Coins" if acertou else "Você não acertou desta vez")
+                await ctx.send(f"{emoji('festa', '🎉')} Deu **{resultado}**. Você acertou e ganhou **5 Roger Coins**.")
+            else:
+                await ctx.send(f"{emoji('triste', '😔')} Deu **{resultado}**. Você não acertou desta vez.")
         else:
-            linhas.append("Use r!moeda cara ou r!moeda coroa para apostar")
-        await ctx.send(file=_arquivo(gerar_painel("CARA OU COROA", linhas, (220, 190, 90)), "moeda.png"))
+            await ctx.send(f"🪙 Deu **{resultado}**. Use `r!moeda cara` ou `r!moeda coroa` para apostar.")
