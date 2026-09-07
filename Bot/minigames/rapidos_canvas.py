@@ -1,10 +1,10 @@
 import io
 import os
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont
 
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-W, H = 960, 620
+W, H = 1100, 760
 
 FUNDO = (16, 20, 30)
 PAINEL = (26, 32, 46)
@@ -36,13 +36,14 @@ def gerar_forca(palavra, descobertas, erros, letras_usadas):
     img = Image.new("RGB", (W, H), FUNDO)
     draw = ImageDraw.Draw(img)
 
-    draw.rounded_rectangle((18, 18, W - 18, H - 18), radius=24, fill=PAINEL, outline=BORDA, width=2)
-    draw.line((42, 104, W - 42, 104), fill=(52, 62, 83), width=2)
-    texto_central(draw, (W // 2, 60), "FORCA", carregar_fonte(38), DOURADO)
-    texto_central(draw, (W - 74, 61), f"ERROS  {len(erros)}/6", carregar_fonte(19), VERMELHO if erros else SUAVE)
+    draw.rounded_rectangle((18, 18, W - 18, H - 18), radius=28, fill=PAINEL, outline=BORDA, width=2)
+    draw.rounded_rectangle((42, 42, W - 42, 118), radius=16, fill=(21, 27, 40), outline=(52, 62, 83), width=2)
+    draw.text((72, 59), "FORCA", font=carregar_fonte(42), fill=DOURADO)
+    draw.text((72, 91), "Descubra a palavra antes que o boneco seja completado", font=carregar_fonte(18), fill=SUAVE)
+    draw.text((W - 72, 66), f"{len(erros)} / 6 ERROS", font=carregar_fonte(22), fill=VERMELHO if erros else TEXTO, anchor="ra")
 
     # Estrutura da forca e boneco progressivo.
-    base_x, base_y = 150, 410
+    base_x, base_y = 175, 435
     draw.line((base_x - 70, base_y, base_x + 120, base_y), fill=DOURADO, width=8)
     draw.line((base_x, base_y, base_x, 150), fill=DOURADO, width=8)
     draw.line((base_x, 150, base_x + 170, 150), fill=DOURADO, width=8)
@@ -61,21 +62,37 @@ def gerar_forca(palavra, descobertas, erros, letras_usadas):
     if len(erros) >= 6:
         draw.line((base_x + 170, 330, base_x + 215, 385), fill=TEXTO, width=6)
 
-    inicio_x = 400
-    largura = 480 / max(1, len(palavra))
+    area_x1, area_x2 = 430, W - 80
+    largura = (area_x2 - area_x1) / max(1, len(palavra))
     for indice, letra in enumerate(palavra):
-        x = inicio_x + largura * indice + largura / 2
+        x = area_x1 + largura * indice + largura / 2
         exibida = letra.upper() if letra in descobertas else "_"
-        texto_central(draw, (x, 270), exibida, carregar_fonte(42), VERDE if exibida != "_" else TEXTO)
-        draw.line((x - 24, 305, x + 24, 305), fill=VERDE if exibida != "_" else BORDA, width=3)
+        texto_central(draw, (x, 280), exibida, carregar_fonte(48), VERDE if exibida != "_" else TEXTO)
+        draw.line((x - min(30, largura * 0.35), 322, x + min(30, largura * 0.35), 322), fill=VERDE if exibida != "_" else DOURADO, width=4)
 
-    draw.text((400, 345), "LETRAS USADAS", font=carregar_fonte(17), fill=SUAVE)
-    usadas = "  ".join(letra.upper() for letra in sorted(letras_usadas)) or "nenhuma"
-    draw.text((400, 373), usadas, font=carregar_fonte(23), fill=VERMELHO if erros else TEXTO)
+    draw.text((430, 365), "LETRAS USADAS", font=carregar_fonte(17), fill=SUAVE)
+    usadas = "  ".join(letra.upper() for letra in sorted(letras_usadas)) or "Nenhuma ainda"
+    draw.text((430, 393), usadas, font=carregar_fonte(23), fill=VERMELHO if erros else TEXTO)
 
-    draw.rounded_rectangle((55, 480, W - 55, 575), radius=16, fill=(20, 25, 37), outline=(52, 62, 83), width=2)
-    draw.text((80, 510), "Escolha uma letra abaixo", font=carregar_fonte(20), fill=SUAVE)
-    draw.text((W - 80, 510), "ROGERINHO BOT", font=carregar_fonte(16), fill=(91, 101, 125), anchor="ra")
+    draw.rounded_rectangle((55, 465, W - 55, 710), radius=20, fill=(20, 25, 37), outline=(52, 62, 83), width=2)
+    draw.text((80, 490), "TECLADO", font=carregar_fonte(19), fill=DOURADO)
+    draw.text((W - 80, 490), "clique nas letras abaixo", font=carregar_fonte(17), fill=SUAVE, anchor="ra")
+
+    teclado = "abcdefghijklmnopqrstuvwxyz"
+    tecla_w, tecla_h, gap = 54, 46, 8
+    inicio_x = (W - (9 * tecla_w + 8 * gap)) // 2
+    for indice, letra in enumerate(teclado):
+        linha, coluna = divmod(indice, 9)
+        x = inicio_x + coluna * (tecla_w + gap)
+        y = 530 + linha * (tecla_h + 10)
+        if letra in erros:
+            fundo, contorno, cor = (74, 35, 43), VERMELHO, (238, 145, 145)
+        elif letra in descobertas:
+            fundo, contorno, cor = (30, 75, 57), VERDE, (160, 235, 185)
+        else:
+            fundo, contorno, cor = (34, 41, 57), BORDA, TEXTO
+        draw.rounded_rectangle((x, y, x + tecla_w, y + tecla_h), radius=8, fill=fundo, outline=contorno, width=2)
+        texto_central(draw, (x + tecla_w // 2, y + tecla_h // 2), letra.upper(), carregar_fonte(21), cor)
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
