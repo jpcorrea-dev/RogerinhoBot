@@ -49,6 +49,11 @@ TEXTOS = {
         "`/iniciar modo:Truco tipo_truco:Mineiro formato:2x2` - Truco Mineiro 2x2.\n"
         "`/blackjack` - Jogue Blackjack contra o bot.\n"
         "`r!termo X` - Jogo de palavras (X = nº de letras).\n"
+        "`r!forca` - Descubra a palavra antes dos 6 erros.\n"
+        "`r!numero` - Adivinhe um número de 1 a 100.\n"
+        "`r!ppt pedra|papel|tesoura` - Pedra, papel e tesoura.\n"
+        "`r!dados [faces]` - Role um dado. `r!roleta` - Rode a roleta.\n"
+        "`r!moeda cara|coroa` - Aposte no resultado da moeda.\n"
         "`/termo-ranking` - Ranking global do Termo (todos os servidores)."
         ),
 
@@ -192,6 +197,11 @@ TEXTOS = {
         "`/iniciar mode:Truco tipo_truco:Mineiro formato:2x2` - Mineiro Truco 2v2.\n"
         "`/blackjack` - Play Blackjack against the bot.\n"
         "`r!termo X` - Word game (X = number of letters).\n"
+        "`r!forca` - Find the word before 6 mistakes.\n"
+        "`r!numero` - Guess a number from 1 to 100.\n"
+        "`r!ppt rock|paper|scissors` - Rock, paper, scissors.\n"
+        "`r!dados [sides]` - Roll a die. `r!roleta` - Spin the roulette.\n"
+        "`r!moeda heads|tails` - Bet on the coin result.\n"
         "`/termo-ranking` - Global Termo ranking (all servers)."
         ),
 

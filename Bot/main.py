@@ -41,6 +41,7 @@ import eventos.voz        as ev_voz
 import minigames.termo.ranking_global as termo_ranking
 from minigames.impostor.jogo import iniciar_jogo, LobbyView, criar_embed_lobby
 from minigames.termo.termo import registrar as registrar_termo
+from minigames.rapidos import registrar as registrar_rapidos
 from minigames.truco.jogo import iniciar_truco, LobbyTrucoView, criar_embed_lobby_truco
 from economia.moedas import adicionar_coins, COINS_MINIGAME, get_ou_criar_carteira, get_ou_criar_perfil_servidor
 from economia.premium import ativar_premium
@@ -86,6 +87,7 @@ promo_cmds.registrar(bot)
 ev_servidor.registrar(bot)
 ev_voz.registrar(bot)
 registrar_termo(bot)
+registrar_rapidos(bot)
 reg_blackjack(bot)
 eco_ranking.registrar(bot)
 termo_ranking.registrar(bot)
