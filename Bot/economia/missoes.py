@@ -4,12 +4,13 @@ from datetime import date
 import database
 from i18n import t
 from economia.moedas import adicionar_coins, atualizar_missao
+from utils.emojis import emoji
 
 MISSOES = [
-    {"campo": "jogou_partida",  "nome_pt": "Jogar 1 partida do Impostor", "nome_en": "Play 1 Impostor game", "meta": 1,  "coins": 30},
-    {"campo": "usou_trabalhar", "nome_pt": "Usar r!trabalhar",            "nome_en": "Use r!trabalhar",      "meta": 1,  "coins": 20},
-    {"campo": "minutos_voz",    "nome_pt": "Ficar 30 min em voz",         "nome_en": "Stay 30 min in voice", "meta": 30, "coins": 25},
-    {"campo": "pontos_dia",     "nome_pt": "Ganhar 10 pontos hoje",        "nome_en": "Earn 10 points today", "meta": 10, "coins": 35},
+    {"campo": "jogou_partida",  "nome_pt": "Jogar 1 partida do Impostor", "nome_en": "Play 1 Impostor game", "meta": 1,  "coins": 30, "emoji": ("gamer", "🎮")},
+    {"campo": "usou_trabalhar", "nome_pt": "Usar r!trabalhar",            "nome_en": "Use r!trabalhar",      "meta": 1,  "coins": 20, "emoji": ("trabalhando", "💼")},
+    {"campo": "minutos_voz",    "nome_pt": "Ficar 30 min em voz",         "nome_en": "Stay 30 min in voice", "meta": 30, "coins": 25, "emoji": ("sorriso", "🎙️")},
+    {"campo": "pontos_dia",     "nome_pt": "Ganhar 10 pontos hoje",        "nome_en": "Earn 10 points today",  "meta": 10,  "coins": 35, "emoji": ("brilhando", "✨")},
 ]
 
 def registrar(bot):
@@ -38,7 +39,7 @@ def registrar(bot):
             row = await database.get_missoes(user_id, guild_id)
 
         embed = discord.Embed(
-            title=await t(guild_id, "missoes_titulo"),
+            title=f"{emoji('brilhando', '📋')} {await t(guild_id, 'missoes_titulo')}",
             color=0xF1C40F
         )
 
@@ -55,15 +56,15 @@ def registrar(bot):
             concluida = progresso >= meta
 
             if concluida:
-                status = "✅"
+                status = emoji("confirmado", "✅")
                 if not row.get("coins_recebidas"):
                     coins_pendentes += missao["coins"]
             else:
-                status = f"⬜ {progresso}/{meta}"
+                status = f"{emoji('pensando', '⬜')} {progresso}/{meta}"
 
             embed.add_field(
-                name=f"{status} {nome}",
-                value=f"Recompensa: **{missao['coins']} 🪙**",
+                name=f"{emoji(*missao['emoji'])} {status} {nome}",
+                value=f"Recompensa: **{missao['coins']} {emoji('joinha', '🪙')}**",
                 inline=False
             )
 
@@ -74,7 +75,7 @@ def registrar(bot):
                 {"user_id": user_id, "guild_id": guild_id},
                 {"coins_recebidas": True}
             )
-            embed.description = f"🎉 Você recebeu **{coins_pendentes} Roger Coins** pelas missões concluídas!"
+            embed.description = f"{emoji('festa', '🎉')} Você recebeu **{coins_pendentes} Roger Coins** pelas missões concluídas!"
 
         embed.set_footer(text=await t(guild_id, "missoes_rodape"))
         await ctx.send(embed=embed)

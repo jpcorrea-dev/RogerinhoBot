@@ -10,7 +10,7 @@ from i18n import t
 from economia.moedas import adicionar_coins, get_ou_criar_carteira
 from minigames.termo.termo_canvas import gerar_frame, animar_revelacao
 from economia.hall import atualizar_hall_da_fama
-from utils.emojis import reagir
+from utils.emojis import emoji, reagir
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -110,13 +110,13 @@ def registrar(bot):
         key      = (guild_id, user_id)
 
         if key in partidas_termo:
-            await ctx.send("❌ Você já tem uma partida em andamento! Termine ela antes.", delete_after=5)
+            await ctx.send(f"{emoji('confuso', '❌')} Você já tem uma partida em andamento! Termine ela antes.", delete_after=5)
             return
 
         tamanho_digitos = tamanho.strip()
         if not tamanho_digitos.isdigit():
             await ctx.send(
-                f"❌ `{tamanho}` não é um tamanho válido. Use um número entre 4 e 10 — ex: `r!termo 5`.",
+                f"{emoji('confuso', '❌')} `{tamanho}` não é um tamanho válido. Use um número entre 4 e 10 — ex: `r!termo 5`.",
                 delete_after=6,
             )
             return
@@ -124,7 +124,7 @@ def registrar(bot):
         tamanho = max(4, min(10, int(tamanho_digitos)))
         palavras = BANCO_PALAVRAS.get(str(tamanho), [])
         if not palavras:
-            await ctx.send(f"❌ Sem palavras de {tamanho} letras no banco.", delete_after=5)
+            await ctx.send(f"{emoji('triste', '❌')} Sem palavras de {tamanho} letras no banco.", delete_after=5)
             return
 
         palavra = random.choice(palavras)
@@ -146,8 +146,8 @@ def registrar(bot):
             arquivo = discord.File(fp=buf, filename="termo.png")
             view    = TermoSairView(key, ctx.author)
             msg     = await ctx.send(
-                f"🟩 **TERMO** — {tamanho} letras | {MAX_TENTATIVAS} tentativas\n"
-                f"Digite sua primeira palavra, {ctx.author.mention}!",
+                f"{emoji('gamer', '🟩')} **TERMO** — {tamanho} letras | {MAX_TENTATIVAS} tentativas\n"
+                f"{emoji('pensando', '🤔')} Digite sua primeira palavra, {ctx.author.mention}!",
                 file=arquivo,
                 view=view,
             )
@@ -171,7 +171,7 @@ def registrar(bot):
                     if key not in partidas_termo:
                         return
                 
-                    await ctx.send(f"⏰ {ctx.author.mention} Tempo esgotado! A palavra era **{palavra.upper()}**.")
+                    await ctx.send(f"{emoji('bocejando', '⏰')} {ctx.author.mention} Tempo esgotado! A palavra era **{palavra.upper()}**.")
                     partidas_termo.pop(key, None)
                     return
 
@@ -186,13 +186,13 @@ def registrar(bot):
                 # Valida tamanho
                 if len(normalizar(chute)) != tamanho:
                     aviso = await ctx.send(
-                        f"❌ A palavra deve ter **{tamanho} letras**!", delete_after=3
+                        f"{emoji('confuso', '❌')} A palavra deve ter **{tamanho} letras**!", delete_after=3
                     )
                     continue
 
                 # Valida que é só letras
                 if not chute.replace(" ", "").isalpha():
-                    await ctx.send("❌ Use apenas letras!", delete_after=3)
+                    await ctx.send(f"{emoji('reprovado', '❌')} Use apenas letras!", delete_after=3)
                     continue
 
                 # Avalia
@@ -264,7 +264,7 @@ def registrar(bot):
                         pass
 
                     msg_vitoria = await ctx.send(
-                        f"🎉 {ctx.author.mention} acertou **{palavra.upper()}** em {n_tentativa} tentativa{'s' if n_tentativa > 1 else ''}!\n"
+                        f"{emoji('festa', '🎉')} {ctx.author.mention} acertou **{palavra.upper()}** em {n_tentativa} tentativa{'s' if n_tentativa > 1 else ''}!\n"
                         f"**+{pontos_final} pontos** | **+{coins_final} Roger Coins**{bonus_txt}"
                     )
                     await reagir(msg_vitoria, "fofo", fallback="🎉")
@@ -286,7 +286,7 @@ def registrar(bot):
                         pass
 
                     msg_derrota = await ctx.send(
-                        f"💀 {ctx.author.mention} não acertou! A palavra era **{palavra.upper()}**."
+                        f"{emoji('choraaao', '💀')} {ctx.author.mention} não acertou! A palavra era **{palavra.upper()}**."
                     )
                     await reagir(msg_derrota, "choraaao", fallback="💀")
                     partidas_termo.pop(key, None)

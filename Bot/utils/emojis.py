@@ -29,6 +29,14 @@ def recarregar():
     return _carregar()
 
 
+def emoji(chave: str, fallback: str = "") -> str:
+    """Retorna o emoji customizado para uso dentro de textos e embeds."""
+    dados = _carregar().get(chave)
+    if dados and dados.get("id") and dados.get("nome"):
+        return f"<:{dados['nome']}:{dados['id']}>"
+    return fallback
+
+
 async def reagir(mensagem: discord.Message, chave: str, fallback: str = None):
     """
     Reage numa mensagem com o emoji customizado do Rogerinho correspondente a `chave`

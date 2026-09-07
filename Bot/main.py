@@ -93,13 +93,6 @@ wl_cmd.registrar(bot)
 wl_monitor.registrar_task(bot)
 
 
-async def _processar_comandos_prefixo(message: discord.Message):
-    if message.author == bot.user:
-        return
-    await bot.process_commands(message)
-
-bot.add_listener(_processar_comandos_prefixo, "on_message")
-
 # ── Task: Requisiçao API / Dashboard  ─────────────────────────────────────────────
 @tasks.loop(minutes=14)
 async def keep_alive_api():
