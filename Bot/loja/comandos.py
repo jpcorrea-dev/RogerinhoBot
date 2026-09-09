@@ -1,6 +1,7 @@
 import io
 import asyncio
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlparse
 
 import discord
 from discord.ext import commands, tasks
@@ -32,6 +33,16 @@ def _formatar_reais(centavos: int) -> str:
     return f"R$ {centavos / 100:.2f}".replace(".", ",")
 
 
+def _url_imagem_valida(url) -> bool:
+    if not isinstance(url, str) or not url.strip():
+        return False
+    url = url.strip()
+    if any(char.isspace() for char in url):
+        return False
+    parsed = urlparse(url)
+    return parsed.scheme in {"http", "https"} and bool(parsed.hostname)
+
+
 def montar_embed_produto(produto: dict, estoque_disp, variacoes: list[dict] = None) -> discord.Embed:
     embed = discord.Embed(
         title=produto["nome"],
@@ -48,8 +59,8 @@ def montar_embed_produto(produto: dict, estoque_disp, variacoes: list[dict] = No
         embed.add_field(name="Preço", value=_formatar_reais(produto["preco_centavos"]), inline=True)
         if estoque_disp is not None:
             embed.add_field(name="Estoque", value=str(estoque_disp) if estoque_disp > 0 else "Esgotado", inline=True)
-    if produto.get("imagem_url"):
-        embed.set_image(url=produto["imagem_url"])
+    if _url_imagem_valida(produto.get("imagem_url")):
+        embed.set_image(url=produto["imagem_url"].strip())
     embed.set_footer(text="Rogerinho Loja")
     return embed
 
@@ -940,6 +951,8 @@ def registrar(bot):
                     continue
                 disp = await estoque_disponivel(produto)
                 variacoes = await buscar_variacoes(produto["id"])
+                if produto.get("imagem_url") and not _url_imagem_valida(produto["imagem_url"]):
+                    print(f"⚠️ Loja: imagem inválida no produto {produto['id']}; anúncio será publicado sem imagem.")
                 embed = montar_embed_produto(produto, disp, variacoes)
                 view = ComprarView(produto["id"])
                 try:
@@ -951,6 +964,8 @@ def registrar(bot):
                     print(f"⚠️ Loja: sem permissão pra publicar no canal {canal_id} (guild {produto['guild_id']})")
                     await logar_evento(bot, produto["guild_id"], "❌ Erro ao publicar produto",
                                         f"Sem permissão pra publicar em <#{canal_id}>. Verifique as permissões do bot.")
+                except discord.HTTPException as e:
+                    print(f"⚠️ Loja: erro ao publicar produto {produto['id']}; produto ignorado nesta rodada: {e}")
         except Exception as e:
             print(f"❌ Loja: erro publicar_produtos_pendentes: {e}")
 
