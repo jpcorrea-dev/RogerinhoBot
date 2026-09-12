@@ -80,28 +80,44 @@ def avaliar_tentativa(chute: str, palavra: str) -> list:
 
 def registrar(bot):
 
+    async def enviar_seguro(ctx, *args, **kwargs):
+        try:
+            return await ctx.send(*args, **kwargs)
+        except (discord.NotFound, discord.Forbidden):
+            return None
+
     class TermoSairView(discord.ui.View):
-        def __init__(self, key, autor):
+        def __init__(self, key, autor, partida_id):
             super().__init__(timeout=130)
             self.key   = key
             self.autor = autor
+            self.partida_id = partida_id
 
         @discord.ui.button(label="🚪 Desistir", style=discord.ButtonStyle.danger)
         async def desistir(self, interaction: discord.Interaction, button: discord.ui.Button):
             if interaction.user != self.autor:
-                await interaction.response.send_message("❌ Só quem iniciou pode desistir!", ephemeral=True)
+                try:
+                    await interaction.response.send_message("❌ Só quem iniciou pode desistir!", ephemeral=True)
+                except (discord.NotFound, discord.Forbidden):
+                    pass
                 return
             estado = partidas_termo.get(self.key)
-            if not estado or not estado.get("ativa"):
-                await interaction.response.send_message("❌ Nenhuma partida ativa.", ephemeral=True)
+            if not estado or estado.get("partida_id") is not self.partida_id or not estado.get("ativa"):
+                try:
+                    await interaction.response.send_message("❌ Nenhuma partida ativa.", ephemeral=True)
+                except (discord.NotFound, discord.Forbidden):
+                    pass
                 return
             palavra = estado["palavra"]
             estado["ativa"] = False
             partidas_termo.pop(self.key, None)
             self.stop()
-            await interaction.response.send_message(
-                f"🏳️ {interaction.user.mention} desistiu! A palavra era **{palavra.upper()}**."
-            )
+            try:
+                await interaction.response.send_message(
+                    f"🏳️ {interaction.user.mention} desistiu! A palavra era **{palavra.upper()}**."
+                )
+            except (discord.NotFound, discord.Forbidden):
+                pass
 
     @bot.command(name="termo")
     async def termo_cmd(ctx, tamanho: str = "5"):
@@ -110,12 +126,13 @@ def registrar(bot):
         key      = (guild_id, user_id)
 
         if key in partidas_termo:
-            await ctx.send("Você já tem uma partida em andamento! Termine ela antes.", delete_after=5)
+            await enviar_seguro(ctx, "Você já tem uma partida em andamento! Termine ela antes.", delete_after=5)
             return
 
         tamanho_digitos = tamanho.strip()
         if not tamanho_digitos.isdigit():
-            await ctx.send(
+            await enviar_seguro(
+                ctx,
                 f"`{tamanho}` não é um tamanho válido. Use um número entre 4 e 10 — ex: `r!termo 5`.",
                 delete_after=6,
             )
@@ -124,10 +141,12 @@ def registrar(bot):
         tamanho = max(4, min(10, int(tamanho_digitos)))
         palavras = BANCO_PALAVRAS.get(str(tamanho), [])
         if not palavras:
-            await ctx.send(f"Sem palavras de {tamanho} letras no banco.", delete_after=5)
+            await enviar_seguro(ctx, f"Sem palavras de {tamanho} letras no banco.", delete_after=5)
             return
 
         palavra = random.choice(palavras)
+        partida_id = object()
+        view = None
 
         # Inicia estado da partida
         partidas_termo[key] = {
@@ -137,6 +156,7 @@ def registrar(bot):
             "tentativa_n":  0,
             "message":      None,
             "ativa":        True,
+            "partida_id":   partida_id,
         }
 
         try:
@@ -144,13 +164,16 @@ def registrar(bot):
             buf     = gerar_frame([], 0, tamanho,
                                   mensagem=f"Adivinhe a palavra de {tamanho} letras! Digite no chat.")
             arquivo = discord.File(fp=buf, filename="termo.png")
-            view    = TermoSairView(key, ctx.author)
-            msg     = await ctx.send(
+            view    = TermoSairView(key, ctx.author, partida_id)
+            msg     = await enviar_seguro(
+                ctx,
                 f"{emoji('gamer', '🟩')} **TERMO** — {tamanho} letras | {MAX_TENTATIVAS} tentativas\n"
                 f"Digite sua primeira palavra, {ctx.author.mention}!",
                 file=arquivo,
                 view=view,
             )
+            if msg is None:
+                return
             partidas_termo[key]["message"] = msg
 
             # Loop de jogo
@@ -158,6 +181,7 @@ def registrar(bot):
                 return (
                     m.author == ctx.author
                     and m.channel == ctx.channel
+                    and partidas_termo.get(key, {}).get("partida_id") is partida_id
                     and partidas_termo.get(key, {}).get("ativa", False)
                 )
 
@@ -168,11 +192,13 @@ def registrar(bot):
                     resposta = await bot.wait_for("message", check=check, timeout=120)
                 except asyncio.TimeoutError:
 
-                    if key not in partidas_termo:
+                    estado_atual = partidas_termo.get(key)
+                    if not estado_atual or estado_atual.get("partida_id") is not partida_id:
                         return
-                
-                    await ctx.send(f"{ctx.author.mention} Tempo esgotado! A palavra era **{palavra.upper()}**.")
+
+                    estado_atual["ativa"] = False
                     partidas_termo.pop(key, None)
+                    await enviar_seguro(ctx, f"{ctx.author.mention} Tempo esgotado! A palavra era **{palavra.upper()}**.")
                     return
 
                 chute = resposta.content.strip().lower()
@@ -185,14 +211,15 @@ def registrar(bot):
 
                 # Valida tamanho
                 if len(normalizar(chute)) != tamanho:
-                    aviso = await ctx.send(
+                    await enviar_seguro(
+                        ctx,
                         f"A palavra deve ter **{tamanho} letras**!", delete_after=3
                     )
                     continue
 
                 # Valida que é só letras
-                if not chute.replace(" ", "").isalpha():
-                    await ctx.send("Use apenas letras!", delete_after=3)
+                if not chute.isalpha():
+                    await enviar_seguro(ctx, "Use apenas letras!", delete_after=3)
                     continue
 
                 # Avalia
@@ -202,13 +229,16 @@ def registrar(bot):
                 n_tentativa = estado["tentativa_n"]
 
                 # Anima revelação
-                await animar_revelacao(
+                animacao_ok = await animar_revelacao(
                     message         = estado["message"],
                     tentativas      = estado["tentativas"],
                     linha_revelada  = n_tentativa - 1,
                     n_letras        = tamanho,
                     tentativa_atual = n_tentativa,
                 )
+                if not animacao_ok:
+                    estado["ativa"] = False
+                    return
 
                 # Verifica vitória
                 if all(c["estado"] == "verde" for c in resultado):
@@ -263,11 +293,13 @@ def registrar(bot):
                     except Exception:
                         pass
 
-                    msg_vitoria = await ctx.send(
+                    msg_vitoria = await enviar_seguro(
+                        ctx,
                         f"{emoji('festa', '🎉')} {ctx.author.mention} acertou **{palavra.upper()}** em {n_tentativa} tentativa{'s' if n_tentativa > 1 else ''}!\n"
                         f"**+{pontos_final} pontos** | **+{coins_final} Roger Coins**{bonus_txt}"
                     )
-                    await reagir(msg_vitoria, "fofo", fallback="🎉")
+                    if msg_vitoria:
+                        await reagir(msg_vitoria, "fofo", fallback="🎉")
                     partidas_termo.pop(key, None)
                     return
 
@@ -285,10 +317,12 @@ def registrar(bot):
                     except Exception:
                         pass
 
-                    msg_derrota = await ctx.send(
+                    msg_derrota = await enviar_seguro(
+                        ctx,
                         f"{emoji('choraaao', '💀')} {ctx.author.mention} não acertou! A palavra era **{palavra.upper()}**."
                     )
-                    await reagir(msg_derrota, "choraaao", fallback="💀")
+                    if msg_derrota:
+                        await reagir(msg_derrota, "choraaao", fallback="💀")
                     partidas_termo.pop(key, None)
                     return
 
@@ -300,10 +334,14 @@ def registrar(bot):
                 arquivo_atual = discord.File(fp=buf_atual, filename="termo.png")
                 try:
                     await estado["message"].edit(attachments=[arquivo_atual])
-                except Exception:
-                    pass
+                except (discord.NotFound, discord.Forbidden):
+                    estado["ativa"] = False
+                    return
         finally:
             # Garante que a partida NUNCA fique travada caso algo dê
             # errado no meio do jogo (ex: erro transitório 503 do Discord) —
             # sem isso, o usuário ficava impedido de jogar de novo pra sempre.
-            partidas_termo.pop(key, None)
+            if view:
+                view.stop()
+            if partidas_termo.get(key, {}).get("partida_id") is partida_id:
+                partidas_termo.pop(key, None)

@@ -166,6 +166,10 @@ async def animar_revelacao(message, tentativas, linha_revelada, n_letras, tentat
         arquivo = discord.File(fp=buf, filename="termo.png")
         try:
             await message.edit(attachments=[arquivo])
+        except (discord.NotFound, discord.Forbidden):
+            return False
         except discord.HTTPException:
-            pass
+            return False
         await asyncio.sleep(0.9)
+
+    return True
