@@ -49,10 +49,12 @@ class cores:
 # Linha decorativa usada para separar seções dentro de uma descrição de embed
 LINHA = "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"
 
-# Assinatura padrão que aparece no rodapé de (quase) todo embed do bot
-# Usa o mascote customizado do Rogerinho, com fallback pro emoji comum
-# caso o servidor ainda não tenha os emojis do bot disponíveis.
-MARCA = f"{emoji('gamer', '🕹️')} Rogerinho Bot"
+# Assinatura padrão que aparece no rodapé de (quase) todo embed do bot.
+# IMPORTANTE: rodapé de embed NÃO renderiza emoji personalizado (limitação
+# do próprio Discord — só mostra o código bruto como texto). Por isso aqui
+# usamos só o emoji unicode; o mascote customizado aparece em título/campos,
+# onde ele realmente é exibido como imagem.
+MARCA = "🕹️ Rogerinho Bot"
 
 
 def _nome(autor) -> str:
