@@ -5,6 +5,8 @@ import database
 from i18n import t
 from economia.hall import atualizar_hall_da_fama
 from economia.premium import verificar_premium
+from utils.visual import cores, aviso
+from utils.emojis import emoji
 
 
 def registrar(bot):
@@ -91,14 +93,12 @@ def registrar(bot):
             return
 
         # Confirmação com botão antes de resetar
-        embed = discord.Embed(
-            title="⚠️ Confirmar reset",
-            description=(
-                "Isso vai **apagar a pontuação de todos** no Hall da Fama.\n"
-                "Essa ação **não pode ser desfeita**.\n\nTem certeza?"
-            ),
-            color=0xFF4444
+        embed = aviso(
+            "Confirmar reset",
+            "Isso vai **apagar a pontuação de todos** no Hall da Fama.\n"
+            "Essa ação **não pode ser desfeita**.\n\nTem certeza?",
         )
+        embed.color = cores.ERRO
 
         class ConfirmarView(discord.ui.View):
             def __init__(self):
@@ -111,14 +111,14 @@ def registrar(bot):
                 await database.db_delete("ranking", {"id_servidor": guild_id})
                 await atualizar_hall_da_fama(bot, inter.guild)
                 await inter.response.edit_message(
-                    content="✅ Pontuação resetada com sucesso!",
+                    content=f"{emoji('confirmado', '✅')} Pontuação resetada com sucesso!",
                     embed=None, view=None)
                 self.stop()
 
             @discord.ui.button(label="Cancelar", style=discord.ButtonStyle.secondary)
             async def cancelar(self, inter: discord.Interaction, button: discord.ui.Button):
                 await inter.response.edit_message(
-                    content="❌ Reset cancelado.", embed=None, view=None)
+                    content=f"{emoji('triste', '❌')} Reset cancelado.", embed=None, view=None)
                 self.stop()
 
         view = ConfirmarView()

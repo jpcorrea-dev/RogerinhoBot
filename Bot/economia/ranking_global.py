@@ -2,6 +2,7 @@ import discord
 from discord import app_commands
 import database
 from economia.ranking_global_canvas import gerar_ranking_global_canvas
+from utils.visual import cores, MARCA
 
 SITE_RANKING = "https://rogerinho-bot.vercel.app/coins.html"
 
@@ -71,12 +72,12 @@ def registrar(bot):
             description=(
                 "Os maiores acumuladores de Roger Coins em todos os servidores.\n\u200b"
             ),
-            color=0xFFD700
+            color=cores.PREMIUM
         )
         if arquivo:
             embed_pub.set_image(url="attachment://ranking_global.png")
         embed_pub.set_footer(
-            text="Rogerinho  •  Coins ganhas em minigames, missões e tempo em voz"
+            text=f"{MARCA}  •  Coins ganhas em minigames, missões e tempo em voz"
         )
 
         # ── Embed ephemeral (posição + link) — só para quem chamou ────────────
@@ -85,7 +86,7 @@ def registrar(bot):
                 f"{pos_txt}\n\n"
                 f"🔗 **[Ver ranking completo no site]({SITE_RANKING})**"
             ),
-            color=0xFFD700
+            color=cores.PRIMARIA
         )
 
         # Envia o canvas público no canal

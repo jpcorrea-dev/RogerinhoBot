@@ -4,6 +4,7 @@ from discord.ui import View, Button
 from minigames.truco.canvas import gerar_mesa, gerar_imagem_mao, montar_stats_rodada
 from minigames.truco.baralho import criar_baralho, forca_carta, carta_nome, VALORES
 from rate_limiter import rate_limiter
+from utils.visual import cores
 
 PROXIMO_TRUCO = {
     "paulista": {1: 3, 3: 6, 6: 9, 9: 12},
@@ -117,7 +118,7 @@ class EstadoTruco:
 
     async def atualizar_mesa(self, stats=None):
         buf = await gerar_mesa(self, stats=stats)
-        emb = discord.Embed(color=0x2E7D32).set_image(url="attachment://mesa.png")
+        emb = discord.Embed(color=cores.SUCESSO).set_image(url="attachment://mesa.png")
         if self.mensagem_mesa is None:
             await rate_limiter.acquire()  # espaçamento global entre chamadas ao Discord
             self.mensagem_mesa = await self.canal.send(
@@ -146,7 +147,7 @@ def criar_embed_lobby_truco(jogadores, tipo, formato):
     embed = discord.Embed(
         title="🃏 Truco — Lobby",
         description=f"**{'Paulista 🟡' if tipo == 'paulista' else 'Mineiro 🔵'}** | **{formato}**",
-        color=0x2E7D32
+        color=cores.SUCESSO
     )
     embed.add_field(name="👥 Jogadores", value=lista, inline=False)
     embed.add_field(name="📊 Status", value=f"{len(jogadores)}/{max_j}", inline=True)
@@ -740,6 +741,6 @@ async def _anunciar_fim(estado: EstadoTruco):
     embed = discord.Embed(
         title="🏆 Fim de Jogo!",
         description=f"**{nomes}** venceu!\n\nPlacar: **{estado.pontos[0]}** x **{estado.pontos[1]}**",
-        color=0xFFD700
+        color=cores.PREMIUM
     )
     await estado.canal.send(embed=embed)

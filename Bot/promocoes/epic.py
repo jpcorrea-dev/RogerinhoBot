@@ -11,6 +11,7 @@ from promocoes.limpeza import limpar_epic_por_lista
 from promocoes.config_helpers import resolver_canais_e_cargos
 from logs import logar_evento
 from rate_limiter import rate_limiter
+from utils.visual import cores, MARCA
 
 def registrar_tasks(bot):
 
@@ -53,7 +54,7 @@ def registrar_tasks(bot):
                 except Exception: pass
                 
                 embed = discord.Embed(title=(await t(guild_id,"epic_jogo_gratis")).format(nome=nome_do_jogo),
-                                      url=link, color=0x5865F2)
+                                      url=link, color=cores.SUCESSO)
                 # Logo PNG padronizada da Epic Games
                 embed.set_thumbnail(url="https://logospng.org/download/epic-games/epic-games-512.png")
                 
@@ -62,7 +63,7 @@ def registrar_tasks(bot):
                     embed.add_field(name=await t(guild_id,"epic_ate"), value=f"⏳ {data_fim}", inline=True)
                 
                 if imagem: embed.set_image(url=imagem)
-                embed.set_footer(text=f"Rogerinho Econômico -- {VERSAO}", icon_url=bot.user.display_avatar.url)
+                embed.set_footer(text=f"{MARCA} • Econômico -- {VERSAO}", icon_url=bot.user.display_avatar.url)
                 
                 view = View()
                 view.add_item(Button(label=await t(guild_id,"botao_epic"), url=link))

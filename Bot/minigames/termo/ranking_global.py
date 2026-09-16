@@ -2,6 +2,7 @@ import discord
 from discord import app_commands
 import database
 from minigames.termo.termo_ranking_canvas import gerar_termo_ranking_canvas
+from utils.visual import cores
 
 
 async def _buscar_ranking(limit: int = 10):
@@ -69,14 +70,14 @@ def registrar(bot):
         embed_pub = discord.Embed(
             title="🟩  Ranking Global — Termo",
             description="Os maiores campeões do Termo em todos os servidores.\n\u200b",
-            color=0x538D4E
+            color=cores.SUCESSO
         )
         if arquivo:
             embed_pub.set_image(url="attachment://termo_ranking.png")
         embed_pub.set_footer(text="Rogerinho  •  Vitórias no minigame Termo")
 
         # ── Embed ephemeral (posição) — só para quem chamou ─────────────────────
-        embed_priv = discord.Embed(description=pos_txt, color=0x538D4E)
+        embed_priv = discord.Embed(description=pos_txt, color=cores.SUCESSO)
 
         if arquivo:
             await interaction.followup.send(embed=embed_pub, file=arquivo)

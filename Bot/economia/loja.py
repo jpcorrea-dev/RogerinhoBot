@@ -2,9 +2,10 @@ import discord
 from discord.ext import commands
 
 import database
+from utils.visual import cores, MARCA
 
 DASHBOARD_URL = "https://rogerinho-bot.vercel.app/dashboard.html"
-COR_LOJA = 0x5865F2
+COR_LOJA = cores.INFO
 
 
 async def _montar_embed_loja(guild: discord.Guild) -> discord.Embed:
@@ -52,7 +53,7 @@ async def _montar_embed_loja(guild: discord.Guild) -> discord.Embed:
         value=f"Cadastre produtos, defina a chave Pix e configure os canais no painel:\n{DASHBOARD_URL}",
         inline=False,
     )
-    embed.set_footer(text="Rogerinho • Loja Manual")
+    embed.set_footer(text=f"{MARCA} • Loja Manual")
     return embed
 
 

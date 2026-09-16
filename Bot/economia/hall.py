@@ -5,6 +5,7 @@ import os
 from PIL import Image, ImageDraw, ImageFont
 import database
 from i18n import t
+from utils.visual import cores, rodape_padrao
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -83,9 +84,9 @@ async def atualizar_hall_da_fama(bot, servidor):
     arquivo = discord.File(fp=imagem_buffer, filename="hall.png")
 
     embed = discord.Embed(title=await t(guild_id,"hall_titulo"),
-                          description=await t(guild_id,"hall_desc"), color=0xFFD700)
+                          description=await t(guild_id,"hall_desc"), color=cores.PREMIUM)
     embed.set_image(url="attachment://hall.png")
-    embed.set_footer(text=await t(guild_id,"hall_rodape"), icon_url=bot.user.display_avatar.url)
+    rodape_padrao(embed, bot=bot)
 
     id_msg = config.get("id_mensagem_ranking")
     if id_msg:

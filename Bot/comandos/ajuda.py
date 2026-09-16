@@ -1,6 +1,8 @@
 import discord
 from i18n import t
 from economia.premium import verificar_premium
+from utils.visual import cores, rodape_padrao, LINHA
+from utils.emojis import emoji
 
 class AjudaView(discord.ui.View):
     def __init__(self, guild_id, autor, is_premium=False):
@@ -12,9 +14,14 @@ class AjudaView(discord.ui.View):
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user != self.autor:
-            await interaction.response.send_message("❌ Só quem usou o comando pode navegar no menu!", ephemeral=True)
+            await interaction.response.send_message(
+                f"{emoji('receoso', '🔒')} Só quem usou o comando pode navegar no menu!", ephemeral=True)
             return False
         return True
+
+    async def on_timeout(self):
+        for item in self.children:
+            item.disabled = True
 
 class AjudaSelect(discord.ui.Select):
     def __init__(self, guild_id, is_premium=False):
@@ -33,43 +40,45 @@ class AjudaSelect(discord.ui.Select):
         ]
         if is_premium:
             options.insert(-1, discord.SelectOption(label="Comandos Pro", emoji="✨", value="pro"))
-        super().__init__(placeholder="Escolha uma categoria...", options=options)
+        super().__init__(placeholder="🔎 Escolha uma categoria...", options=options)
 
     async def callback(self, interaction: discord.Interaction):
-        COR_PRO = 0xF59E0B
-        embed = discord.Embed(color=COR_PRO)
+        # Cor principal da nova identidade visual — roxo neon do Rogerinho
+        embed = discord.Embed(color=cores.PRIMARIA)
 
         if self.values[0] == "home":
             embed.title       = await t(self.guild_id, "ajuda_home_titulo")
             embed.description = await t(self.guild_id, "ajuda_home_desc")
-            
+
             # Adiciona o avatar do bot no canto superior direito
             embed.set_thumbnail(url=interaction.client.user.display_avatar.url)
-            
+
             # Colunas de links inspiradas na Loritta (image_b1fdea.png)
             embed.add_field(
-                name="📋 Lista de Comandos", 
-                value="https://rogerinho-bot.vercel.app/#comandos", 
+                name="📋 Lista de Comandos",
+                value="https://rogerinho-bot.vercel.app/#comandos",
                 inline=True
             )
             embed.add_field(
-                name="⚙️ Meu Dashboard", 
-                value="O lugar para configurar seu servidor!\nhttps://rogerinho-bot.vercel.app/dashboard.html", 
+                name="⚙️ Meu Dashboard",
+                value="O lugar para configurar seu servidor!\nhttps://rogerinho-bot.vercel.app/dashboard.html",
                 inline=True
             )
             embed.add_field(
-                name="🌐 Site Oficial", 
-                value="Visite a nossa página!\nhttps://rogerinho-bot.vercel.app", 
+                name="🌐 Site Oficial",
+                value="Visite a nossa página!\nhttps://rogerinho-bot.vercel.app",
                 inline=True
             )
 
         elif self.values[0] == "rank":
             embed.title       = await t(self.guild_id, "ajuda_rank_nome")
             embed.description = await t(self.guild_id, "ajuda_rank_valor")
+            embed.color       = cores.PREMIUM
 
         elif self.values[0] == "promo":
             embed.title       = await t(self.guild_id, "ajuda_promo_nome")
             embed.description = await t(self.guild_id, "ajuda_promo_valor")
+            embed.color       = cores.SUCESSO
 
         elif self.values[0] == "economia":
             embed.title       = await t(self.guild_id, "ajuda_economia_nome")
@@ -77,10 +86,10 @@ class AjudaSelect(discord.ui.Select):
 
         elif self.values[0] == "loja":
             embed.title = "🏪 Loja do Servidor"
-            embed.color = 0x5865F2
+            embed.color = cores.INFO
             embed.description = (
                 "Loja com produtos de verdade (não é Roger Coins) — pagamento via **Pix**, "
-                "com QR Code gerado na hora.\n\n"
+                f"com QR Code gerado na hora.\n{LINHA}\n\n"
                 "**🛒 Pra quem compra**\n"
                 "`r!loja` — Veja onde os produtos estão publicados e como funciona\n"
                 "`r!meuspedidos` — Veja o histórico dos seus pedidos nesse servidor\n\n"
@@ -116,12 +125,14 @@ class AjudaSelect(discord.ui.Select):
         elif self.values[0] == "premium":
             embed.title       = await t(self.guild_id, "ajuda_premium_nome")
             embed.description = await t(self.guild_id, "ajuda_premium_valor")
+            embed.color       = cores.PREMIUM
 
         elif self.values[0] == "pro":
             embed.title = "✨ Comandos Exclusivos Pro"
-            embed.color = 0xA855F7
+            embed.color = cores.PREMIUM
             embed.description = (
-                "Seu servidor tem **Rogerinho Pro** ativo! 🎉\n\n"
+                "Seu servidor tem **Rogerinho Pro** ativo! 🎉\n"
+                f"{LINHA}\n\n"
                 "**📊 Hall da Fama**\n"
                 "`/set-pts @membro valor` — Dá ou tira pontos manualmente\n"
                 "`/resetar` — Apaga a pontuação de todos (com confirmação)\n\n"
@@ -130,7 +141,7 @@ class AjudaSelect(discord.ui.Select):
                 "para gerenciar tudo visualmente!"
             )
 
-        embed.set_footer(text=f"Solicitado por {self.view.autor.name}", icon_url=self.view.autor.display_avatar.url)
+        rodape_padrao(embed, autor=self.view.autor)
         await interaction.response.edit_message(embed=embed)
 
 def registrar(bot):
@@ -138,29 +149,29 @@ def registrar(bot):
         embed = discord.Embed(
             title       = await t(guild_id, "ajuda_home_titulo"),
             description = await t(guild_id, "ajuda_home_desc"),
-            color       = 0xF59E0B
+            color       = cores.PRIMARIA
         )
         # Seta o thumbnail inicial com o avatar do bot
         embed.set_thumbnail(url=bot.user.display_avatar.url)
-        
+
         # Grid inicial de links estruturado em colunas
         embed.add_field(
-            name="📋 Lista de Comandos", 
-            value="https://rogerinho-bot.vercel.app/#comandos", 
+            name="📋 Lista de Comandos",
+            value="https://rogerinho-bot.vercel.app/#comandos",
             inline=True
         )
         embed.add_field(
-            name="⚙️ Meu Dashboard", 
-            value="O lugar para configurar seu servidor!\nhttps://rogerinho-bot.vercel.app/dashboard.html", 
+            name="⚙️ Meu Dashboard",
+            value="O lugar para configurar seu servidor!\nhttps://rogerinho-bot.vercel.app/dashboard.html",
             inline=True
         )
         embed.add_field(
-            name="🌐 Site Oficial", 
-            value="Visite a nossa página!\nhttps://rogerinho-bot.vercel.app", 
+            name="🌐 Site Oficial",
+            value="Visite a nossa página!\nhttps://rogerinho-bot.vercel.app",
             inline=True
         )
-        
-        embed.set_footer(text=f"Solicitado por {autor.name}", icon_url=autor.display_avatar.url)
+
+        rodape_padrao(embed, autor=autor)
         view = AjudaView(guild_id, autor, is_premium=is_premium)
         await send_fn(embed=embed, view=view)
 

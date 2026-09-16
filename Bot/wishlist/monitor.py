@@ -4,6 +4,7 @@ import discord
 from discord.ext import tasks
 import database
 from economia.premium import verificar_premium
+from utils.visual import cores
 
 STEAM_KEY           = os.getenv("STEAM_API_KEY", "")
 CHECK_INTERVAL_FREE = 30   # minutos — plano grátis
@@ -155,7 +156,7 @@ def _embed_promo(jogo: dict, membro: discord.Member) -> discord.Embed:
         description=(
             f"{plat_emoji} **[{jogo['nome']}]({jogo['url']})** está em promoção na **{plat_nome}**!\n\u200b"
         ),
-        color=0xFFD700,
+        color=cores.PREMIUM,
         url=jogo["url"]
     )
     embed.add_field(

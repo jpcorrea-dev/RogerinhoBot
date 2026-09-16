@@ -2,6 +2,7 @@ import discord
 from discord import app_commands
 from discord.ui import View, Button, Modal, TextInput
 import database
+from utils.visual import cores
 
 MAX_WISHLIST = 20   # itens por usuário por servidor
 
@@ -159,7 +160,7 @@ async def _embed_lista(user_id: str, guild_id: str) -> discord.Embed:
 
     embed = discord.Embed(
         title="🔔  Sua Wishlist",
-        color=0xFFD700
+        color=cores.PREMIUM
     )
 
     if not itens:
@@ -225,7 +226,7 @@ def registrar(bot):
                 "Adicione jogos e o Rogerinho te avisa quando entrarem em promoção "
                 "na **Steam** ou **Epic Games**.\n\u200b"
             ),
-            color=0xFFD700
+            color=cores.PREMIUM
         )
         embed.add_field(
             name="📊 Status",

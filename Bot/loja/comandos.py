@@ -8,6 +8,7 @@ from discord.ext import commands, tasks
 from discord.ui import View, Button, Modal, TextInput, Select
 
 import database
+from utils.visual import cores
 from loja.pix import gerar_qr_pix_bytes
 from loja.db_helpers import (
     buscar_produto, estoque_disponivel, buscar_variacoes,
@@ -47,7 +48,7 @@ def montar_embed_produto(produto: dict, estoque_disp, variacoes: list[dict] = No
     embed = discord.Embed(
         title=produto["nome"],
         description=produto.get("descricao") or "",
-        color=0x2ECC71,
+        color=cores.SUCESSO,
     )
     if variacoes:
         linhas = []
@@ -121,7 +122,7 @@ def _view_recibo(pedido: dict, view_confirmar=None) -> View | None:
     return view
 
 
-async def _logar_ticket(guild, config, canal_ticket_id, titulo, cor: int = 0xF59E0B,
+async def _logar_ticket(guild, config, canal_ticket_id, titulo, cor: int = cores.PRIMARIA,
                          nota: str = None, view=None, comprovante_url: str = None) -> bool:
     """Manda (ou atualiza) o recibo do TICKET INTEIRO no canal de recibos —
     um carrinho com vários produtos gera UMA SÓ mensagem, listando todos os
@@ -532,7 +533,7 @@ async def _atualizar_mensagem_ticket(guild: discord.Guild, canal: discord.TextCh
         desconto_txt = f" 🎟️`{p['cupom_codigo']}`" if p.get("cupom_codigo") else ""
         linhas.append(f"**{nome}** x{p['quantidade']} — {_formatar_reais(p['valor_total_centavos'])}{desconto_txt} · {status_label}")
 
-    embed = discord.Embed(title="🧾 Seu pedido", description="\n".join(linhas), color=0x5865F2)
+    embed = discord.Embed(title="🧾 Seu pedido", description="\n".join(linhas), color=cores.INFO)
     embed.add_field(name="Total a pagar agora", value=_formatar_reais(total_pendente) if total_pendente else "Nada pendente ✅")
     if len(itens_ativos) > 1:
         embed.set_footer(text=f"{len(itens_ativos)} item(ns) neste pedido")
@@ -622,7 +623,7 @@ class TicketCompraView(View):
 
         view_confirmar = ConfirmarPagamentoView(self.canal_id)
         enviado = await _logar_ticket(
-            interaction.guild, config, self.canal_id, "💰 Comprador avisou que pagou", cor=0x3B82F6,
+            interaction.guild, config, self.canal_id, "💰 Comprador avisou que pagou", cor=cores.INFO,
             nota=f"{mencao_staff} aguardando o comprovante do comprador.", view=view_confirmar,
         )
         await _atualizar_mensagem_ticket(interaction.guild, interaction.channel, config)
@@ -694,7 +695,7 @@ class TicketCompraView(View):
         nota = None
         if str(interaction.user.id) != dono_id:
             nota = f"Cancelado pela staff: {interaction.user.mention}"
-        await _logar_ticket(interaction.guild, config, self.canal_id, "🚫 Pedido cancelado", cor=0xEF4444, nota=nota)
+        await _logar_ticket(interaction.guild, config, self.canal_id, "🚫 Pedido cancelado", cor=cores.ERRO, nota=nota)
 
         await interaction.followup.send("🚫 Pedido cancelado. Esse canal vai fechar em instantes.")
         asyncio.create_task(_fechar_ticket(interaction.channel, delay=10))
@@ -759,7 +760,7 @@ class AvaliacaoModal(Modal, title="Avaliar sua compra"):
                     embed = discord.Embed(
                         title=f"{_estrelas(nota_val)}",
                         description=self.comentario.value.strip() if self.comentario.value else None,
-                        color=0xF6C042,
+                        color=cores.PREMIUM,
                     )
                     embed.add_field(name="Produto(s)", value=produtos_txt or "—", inline=True)
                     embed.set_footer(text="Avaliação de compra na loja")
@@ -792,7 +793,7 @@ async def _pedir_avaliacao(membro: discord.Member, canal_ticket_id: int, guild_i
         embed = discord.Embed(
             title="⭐ Como foi sua experiência?",
             description=f"Sua compra de **{produtos_txt}** foi entregue. Conta pra gente como foi:",
-            color=0xF6C042,
+            color=cores.PREMIUM,
         )
         await membro.send(embed=embed, view=AvaliacaoView(canal_ticket_id, guild_id))
     except (discord.Forbidden, discord.HTTPException):
@@ -857,7 +858,7 @@ class ConfirmarPagamentoView(View):
 
         resumo_entrega = "\n".join(resultados)
         await interaction.followup.send(f"✅ Confirmado!\n{resumo_entrega}")
-        await _logar_ticket(interaction.guild, config, self.canal_id, "✅ Pagamento confirmado", cor=0x22C55E,
+        await _logar_ticket(interaction.guild, config, self.canal_id, "✅ Pagamento confirmado", cor=cores.SUCESSO,
                              nota=f"Confirmado por {interaction.user.mention}\n{resumo_entrega}")
 
         # O clique pode ter vindo do canal de recibos (fluxo normal) ou do
@@ -908,7 +909,7 @@ def registrar(bot):
             return
 
         pedidos = sorted(pedidos, key=lambda p: p.get("criado_em") or "", reverse=True)[:10]
-        embed = discord.Embed(title=f"🧾 Seus pedidos em {ctx.guild.name}", color=0x5865F2)
+        embed = discord.Embed(title=f"🧾 Seus pedidos em {ctx.guild.name}", color=cores.INFO)
         for p in pedidos:
             produto = await buscar_produto(p["produto_id"])
             nome_produto = produto["nome"] if produto else "Produto removido"
@@ -996,7 +997,7 @@ def registrar(bot):
                 if guild:
                     config = await database.get_config(str(guild.id)) or {}
                     await _logar_ticket(guild, config, pedido["canal_ticket_id"],
-                                        "⏰ Item expirado (sem pagamento)", cor=0x64748B)
+                                        "⏰ Item expirado (sem pagamento)", cor=cores.AVISO)
 
                 canal_id = pedido.get("canal_ticket_id")
                 if not canal_id:
@@ -1070,7 +1071,7 @@ def registrar(bot):
         config = await database.get_config(str(message.guild.id)) or {}
         view_confirmar = ConfirmarPagamentoView(int(message.channel.id))
         await _logar_ticket(
-            message.guild, config, message.channel.id, "📎 Comprovante recebido", cor=0x3B82F6,
+            message.guild, config, message.channel.id, "📎 Comprovante recebido", cor=cores.INFO,
             nota="Confira o comprovante abaixo e confirme.", view=view_confirmar,
             comprovante_url=imagem.url,
         )

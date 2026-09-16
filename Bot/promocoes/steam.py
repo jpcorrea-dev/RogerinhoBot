@@ -9,6 +9,7 @@ from config import VERSAO
 from promocoes.config_helpers import resolver_canais_e_cargos
 from logs import logar_evento
 from rate_limiter import rate_limiter
+from utils.visual import cores, MARCA
 
 def registrar_tasks(bot):
 
@@ -126,11 +127,11 @@ def registrar_tasks(bot):
         view.add_item(Button(label=await t(guild_id, "botao_steam"), url=link))
 
         if preco_final == 0:
-            embed = discord.Embed(title=nome, color=0xFFD700)
+            embed = discord.Embed(title=nome, color=cores.SUCESSO)
             embed.add_field(name=await t(guild_id,"promo_por"), value=await t(guild_id,"promo_gratis"), inline=True)
             conteudo = await t(guild_id,"promo_corre")
         else:
-            embed = discord.Embed(title=f"🔥 {nome} - {desconto}% OFF", url=link, color=0x1b2838)
+            embed = discord.Embed(title=f"🔥 {nome} - {desconto}% OFF", url=link, color=cores.PRIMARIA)
             embed.add_field(name=await t(guild_id,"promo_de"), value=f"~~R$ {preco_original/100:.2f}~~", inline=True)
             embed.add_field(name=await t(guild_id,"promo_por"), value=f"**R$ {preco_final/100:.2f}**", inline=True)
             conteudo = None
@@ -138,7 +139,7 @@ def registrar_tasks(bot):
         embed.set_thumbnail(url="https://logospng.org/download/steam/steam-512.png")
         
         if imagem: embed.set_image(url=imagem)
-        embed.set_footer(text=f"Rogerinho Econômico -- {VERSAO}", icon_url=bot.user.display_avatar.url)
+        embed.set_footer(text=f"{MARCA} • Econômico -- {VERSAO}", icon_url=bot.user.display_avatar.url)
         
         mencao = " ".join(f"<@&{cid}>" for cid in (cargos_ids or []) if cid) or None
         content_final = " ".join(filter(None, [mencao, conteudo])) or None
@@ -204,7 +205,7 @@ def registrar_tasks(bot):
                                     description=(await t(guild_id,"promo_fim_desc")).format(
                                         nome=nome_jogo, p_ant=f"{preco_antigo/100:.2f}",
                                         p_novo=f"{preco_novo_centavos/100:.2f}"),
-                                    color=0xFF0000)
+                                    color=cores.ERRO)
                                 await rate_limiter.acquire()  # garante espaçamento GLOBAL entre servidores
                                 await canal.send(embed=embed_fim)
                             except discord.Forbidden:

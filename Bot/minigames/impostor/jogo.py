@@ -7,6 +7,7 @@ from config import banco
 from minigames.impostor.canvas import gerar_imagem_vitoria_final
 from rate_limiter import rate_limiter
 import database
+from utils.visual import cores
 
 # ── Embed do Lobby ────────────────────────────────────────────────────────────
 def criar_embed_lobby(jogadores):
@@ -14,7 +15,7 @@ def criar_embed_lobby(jogadores):
     embed = discord.Embed(
         title="🕵️ Jogo do Impostor",
         description="Clique nos botões abaixo para entrar ou sair do lobby.",
-        color=0x5865F2
+        color=cores.INFO
     )
     embed.add_field(name="👥 Jogadores", value=lista, inline=False)
     embed.add_field(name="📊 Status",    value=f"{len(jogadores)}/8 jogadores", inline=True)
@@ -141,13 +142,13 @@ async def iniciar_jogo(canal, jogadores, guild_id):
                 embed_dm = discord.Embed(
                     title=await t(guild_id, "dm_impostor_titulo"),
                     description=(await t(guild_id, "dm_impostor_desc")).format(categoria=categoria),
-                    color=0xFF0000
+                    color=cores.ERRO
                 )
             else:
                 embed_dm = discord.Embed(
                     title=await t(guild_id, "dm_inocente_titulo"),
                     description=(await t(guild_id, "dm_inocente_desc")).format(palavra=palavra),
-                    color=0x00FF00
+                    color=cores.SUCESSO
                 )
                 embed_dm.set_footer(text=(await t(guild_id, "dm_inocente_rodape")).format(categoria=categoria))
             await jogador.send(embed=embed_dm)
@@ -160,7 +161,7 @@ async def iniciar_jogo(canal, jogadores, guild_id):
     for jogador in ordem_fala:
         await canal.send(embed=discord.Embed(
             description=(await t(guild_id, "turno_jogador")).format(mencao=jogador.mention),
-            color=0xFFFF00
+            color=cores.AVISO
         ))
         await asyncio.sleep(15)
 
@@ -179,7 +180,7 @@ async def iniciar_jogo(canal, jogadores, guild_id):
         await canal.send(embed=discord.Embed(
             title="🕵️ O Impostor fugiu!",
             description=f"**{impostor.display_name}** saiu do servidor durante a partida.\n🏆 **Vitória dos Tripulantes!**\n\n🔍 A palavra era: **{palavra.upper()}**",
-            color=0x00FF00
+            color=cores.SUCESSO
         ))
         return
 
@@ -187,7 +188,7 @@ async def iniciar_jogo(canal, jogadores, guild_id):
     if len(jogadores_validos) < 3:
         await canal.send(embed=discord.Embed(
             description="❌ Jogadores insuficientes para a votação. Partida encerrada.",
-            color=0xFF0000
+            color=cores.ERRO
         ))
         return
 
@@ -197,7 +198,7 @@ async def iniciar_jogo(canal, jogadores, guild_id):
         embed=discord.Embed(
             title=await t(guild_id, "votacao_titulo"),
             description=await t(guild_id, "votacao_desc"),
-            color=0x2F3136
+            color=cores.PRIMARIA
         ),
         view=view_votacao
     )
@@ -241,7 +242,7 @@ async def iniciar_jogo(canal, jogadores, guild_id):
                 f"🕵️ O impostor era: **{impostor.display_name}**\n\n"
                 f"{texto_resumo}"
             ),
-            color=0xFF0000
+            color=cores.ERRO
         )
         if buffer_emp:
             embed_empate.set_image(url="attachment://resultado.png")
@@ -251,7 +252,7 @@ async def iniciar_jogo(canal, jogadores, guild_id):
         return
 
     vitoria_inocentes = int(vencedor_voto_id) == impostor.id
-    cor_embed         = 0x00FF00 if vitoria_inocentes else 0xFF0000
+    cor_embed         = cores.SUCESSO if vitoria_inocentes else cores.ERRO
     config            = await database.get_config(guild_id)
     idioma_atual      = config.get("idioma", "pt") if config else "pt"
 

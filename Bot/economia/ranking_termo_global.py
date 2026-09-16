@@ -2,6 +2,7 @@ import discord
 from discord import app_commands
 import database
 from economia.ranking_termo_canvas import gerar_ranking_termo_canvas
+from utils.visual import cores, MARCA
 
 TABELA = "ranking_termo_global"
 
@@ -70,15 +71,15 @@ def registrar(bot):
         embed_pub = discord.Embed(
             title="🟩  Ranking Global — Termo",
             description="Quem mais acerta a palavra do dia, em todos os servidores.\n\u200b",
-            color=0x6AAA64,
+            color=cores.SUCESSO,
         )
         if arquivo:
             embed_pub.set_image(url="attachment://ranking_termo.png")
-        embed_pub.set_footer(text="Rogerinho  •  Pontos ganhos jogando o Termo")
+        embed_pub.set_footer(text=f"{MARCA}  •  Pontos ganhos jogando o Termo")
 
         embed_priv = discord.Embed(
             description=f"{pos_txt}",
-            color=0x6AAA64,
+            color=cores.SUCESSO,
         )
 
         if arquivo:

@@ -5,6 +5,7 @@ import database
 from i18n import t
 from economia.moedas import adicionar_coins, atualizar_missao
 from utils.emojis import emoji
+from utils.visual import cores, rodape_padrao
 
 MISSOES = [
     {"campo": "jogou_partida",  "nome_pt": "Jogar 1 partida do Impostor", "nome_en": "Play 1 Impostor game", "meta": 1,  "coins": 30},
@@ -40,7 +41,7 @@ def registrar(bot):
 
         embed = discord.Embed(
             title=f"{emoji('brilhando', '📋')} {await t(guild_id, 'missoes_titulo')}",
-            color=0xF1C40F
+            color=cores.PRIMARIA
         )
 
         coins_pendentes = 0
@@ -76,8 +77,9 @@ def registrar(bot):
                 {"coins_recebidas": True}
             )
             embed.description = f"{emoji('festa', '🎉')} Você recebeu **{coins_pendentes} Roger Coins** pelas missões concluídas!"
+            embed.color = cores.SUCESSO
 
-        embed.set_footer(text=await t(guild_id, "missoes_rodape"))
+        rodape_padrao(embed, extra=await t(guild_id, "missoes_rodape"))
         await ctx.send(embed=embed)
 
 

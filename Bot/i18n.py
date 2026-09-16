@@ -25,7 +25,11 @@ TEXTOS = {
 # --- SEÇÃO DE AJUDA ---
         "ajuda_menu_placeholder": "Escolha uma categoria...",
         "ajuda_home_titulo": "📖 Central de Ajuda do Rogerinho",
-        "ajuda_home_desc": "Olá! Eu sou o Rogerinho. Use o menu abaixo para navegar entre as minhas funcionalidades.",
+        "ajuda_home_desc": (
+            "E aí! 👋 Eu sou o **Rogerinho**, o bot que veio pra deixar seu servidor "
+            "mais divertido — minigames, economia, ranking, promoções e muito mais.\n\n"
+            "🕹️ **Use o menu abaixo** e escolhe o que quer explorar!"
+        ),
         
         "ajuda_rank_nome": "🏆 Sistema de Ranking",
         "ajuda_rank_valor": "`r!set-ranking` - Define canal do Hall da Fama.\n`/ranking-global` - Top 10 de Roger Coins de todos os servidores.",
@@ -85,7 +89,7 @@ TEXTOS = {
         "ajuda_rodape": "Solicitado por {nome}",
         # ----------------------
         "hall_titulo": "🏆 HALL DA FAMA 🏆",
-        "hall_desc": "*O pódio dos que mais jogam e menos estudam...*",
+        "hall_desc": "✨ *O pódio de quem mais joga e menos estuda...* ✨\n\nOs 10 primeiros do servidor ficam eternizados aqui embaixo. Bora subir?",
         "hall_rodape": "Rogerinho -- V2.1.0",
         "promo_gratis": "**GRATUITO** 💸",
         "promo_corre": "🚨 **CORRE QUE TÁ DE GRAÇA!**",
@@ -99,7 +103,11 @@ TEXTOS = {
         "botao_epic": "🎮 Baixar na Epic",
         "pontos_minigame": "🏆 **Pontos do Minigame computados!**",
         "join_titulo": "🤖 Opa! Eu sou o Rogerinho!",
-        "join_desc": "Acabei de chegar!\n\n❓ Use `r!ajuda` para ver tudo que eu faço.",
+        "join_desc": (
+            "Acabei de chegar nesse servidor e já tô pronto pra bagunçar (com organização 😌)!\n\n"
+            "🎮 Minigames, 🪙 economia, 🏆 ranking, 💰 promoções de jogos e muito mais.\n\n"
+            "❓ Use `r!ajuda` pra ver tudo que eu faço."
+        ),
         "join_rodape": "Rogerinho — O bot que não estuda mas te ajuda.",
         "turno_jogador": "🎤 **{mencao}**, sua vez de falar! Você tem 15 segundos.",
         "votacao_titulo": "🗳️ Hora de Votar!",
@@ -173,7 +181,11 @@ TEXTOS = {
 # --- HELP SECTION (EN) ---
         "ajuda_menu_placeholder": "Choose a category...",
         "ajuda_home_titulo": "📖 Rogerinho's Help Center",
-        "ajuda_home_desc": "Hello! I'm Rogerinho. Use the menu below to navigate through my features.",
+        "ajuda_home_desc": (
+            "Hey there! 👋 I'm **Rogerinho**, here to make your server way more fun — "
+            "minigames, economy, rankings, deal alerts and more.\n\n"
+            "🕹️ **Use the menu below** to pick what you want to explore!"
+        ),
         
         "ajuda_rank_nome": "🏆 Ranking System",
         "ajuda_rank_valor": "`r!set-ranking` - Set Hall of Fame channel.\n`/ranking-global` - Top 10 Roger Coins across all servers.",
@@ -237,7 +249,7 @@ TEXTOS = {
         "ajuda_rodape": "Requested by {nome}",
         # --------------------------
         "hall_titulo": "🏆 HALL OF FAME 🏆",
-        "hall_desc": "*The podium for those who play the most and study the least...*",
+        "hall_desc": "✨ *The podium for those who play the most and study the least...* ✨\n\nThe server's top 10 get immortalized right below. Ready to climb up?",
         "hall_rodape": "Rogerinho -- V2.1.0",
         "promo_gratis": "**FREE** 💸",
         "promo_corre": "🚨 **RUN, IT'S FREE!**",
@@ -251,7 +263,11 @@ TEXTOS = {
         "botao_epic": "🎮 Download on Epic",
         "pontos_minigame": "🏆 **Minigame points computed!**",
         "join_titulo": "🤖 Hey! I'm Rogerinho!",
-        "join_desc": "I just arrived!\n\n❓ Use `r!ajuda` to see everything I do.",
+        "join_desc": (
+            "I just landed on this server and I'm ready to stir things up (in an organized way 😌)!\n\n"
+            "🎮 Minigames, 🪙 economy, 🏆 rankings, 💰 game deals and much more.\n\n"
+            "❓ Use `r!ajuda` to see everything I do."
+        ),
         "join_rodape": "Rogerinho — The bot that doesn't study but helps you.",
         "turno_jogador": "🎤 **{mencao}**, your turn! You have 15 seconds.",
         "votacao_titulo": "🗳️ Time to Vote!",

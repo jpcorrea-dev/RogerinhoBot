@@ -8,6 +8,7 @@ from promocoes.limpeza import limpar_promos_de_guild
 from economia.premium import verificar_premium
 from logs import logar_evento
 from utils.emojis import reagir
+from utils.visual import cores
 
 async def _buscar_avatar(url: str) -> bytes:
     """Baixa o avatar do membro como bytes."""
@@ -39,7 +40,7 @@ def registrar(bot):
                 embed = discord.Embed(
                     title=await t(guild_id,"join_titulo"),
                     description=await t(guild_id,"join_desc"),
-                    color=0x00FF00
+                    color=cores.SUCESSO
                 )
                 embed.set_footer(text=await t(guild_id,"join_rodape"))
                 await canal.send(embed=embed)
@@ -179,11 +180,11 @@ def registrar(bot):
         """Monta e envia a mensagem/canvas principal de boas-vindas no canal configurado."""
         msg = _preencher_template(config.get("msg_boasvindas") or "👋 Bem-vindo(a) {mention}!", member, guild)
         modo    = config.get("modo_boasvindas") or "embed"
-        cor_hex = config.get("cor_embed_boasvindas") or "#5865F2"
+        cor_hex = config.get("cor_embed_boasvindas") or "#9D4EDD"
         try:
             cor_int = int(cor_hex.lstrip("#"), 16)
         except Exception:
-            cor_int = 0x5865F2
+            cor_int = cores.PRIMARIA
 
         fundo_url = config.get("fundo_boasvindas") or None
 

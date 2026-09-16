@@ -1,7 +1,8 @@
 import discord
 import database
+from utils.visual import cores
 
-CORES = {"erro": 0xEF4444, "aviso": 0xF59E0B, "info": 0x5865F2}
+CORES = {"erro": cores.ERRO, "aviso": cores.AVISO, "info": cores.INFO}
 
 
 async def logar_evento(bot, guild_id: str, titulo: str, descricao: str, nivel: str = "erro"):

@@ -21,6 +21,7 @@ from minigames.blackjack import registrar as reg_blackjack
 import database
 from i18n import t, TEXTOS, invalidar_cache_idioma
 from config import BASE_DIR
+from utils.visual import cores
 
 import wishlist.wishlist as wl_cmd
 import wishlist.monitor  as wl_monitor
@@ -142,7 +143,7 @@ async def premium(interaction: discord.Interaction):
                 "🔒 Pagamento 100% seguro via **Stripe**\n"
                 "📅 Cancele a qualquer momento, sem fidelidade"
             ),
-            color=0xF59E0B
+            color=cores.PRIMARIA
         )
         embed.add_field(
             name="💳  Valor",
@@ -494,7 +495,7 @@ async def on_guild_join(guild: discord.Guild):
             "2️⃣ Quer vender algo no servidor? Dá uma olhada em `r!loja`\n"
             "3️⃣ Veja todos os comandos com `r!ajuda`"
         ),
-        color=0x5865F2,
+        color=cores.INFO,
     )
     embed.add_field(name="🌐 Painel de configuração", value=DASHBOARD_URL, inline=False)
     embed.set_footer(text="Rogerinho")
