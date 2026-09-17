@@ -12,7 +12,7 @@ from discord.ext import commands
 import database
 from economia.moedas import get_ou_criar_carteira, adicionar_coins
 from minigames.blackjack.canvas import gerar_mesa
-from utils.emojis import reagir
+from utils.emojis import reagir, emoji
 
 # ── Baralho Blackjack ─────────────────────────────────────────────────────────
 # Usa as cartas do truco + 8, 9, 10 se existirem; se não, 8/9/10 têm valor normal
@@ -129,7 +129,8 @@ class BlackjackView(discord.ui.View):
         p = self.partida
 
         btn_pedir = discord.ui.Button(
-            label="🃏 Pedir",
+            label="Pedir",
+            emoji="🃏",
             style=discord.ButtonStyle.primary,
             custom_id="bj_pedir",
             disabled=p.encerrada,
@@ -138,7 +139,8 @@ class BlackjackView(discord.ui.View):
         self.add_item(btn_pedir)
 
         btn_parar = discord.ui.Button(
-            label="✋ Parar",
+            label="Parar",
+            emoji="✋",
             style=discord.ButtonStyle.secondary,
             custom_id="bj_parar",
             disabled=p.encerrada,
@@ -153,7 +155,8 @@ class BlackjackView(discord.ui.View):
             and p.coins >= p.aposta * 2
         )
         btn_dobrar = discord.ui.Button(
-            label="⚡ Dobrar",
+            label="Dobrar",
+            emoji="⚡",
             style=discord.ButtonStyle.success,
             custom_id="bj_dobrar",
             disabled=not pode_dobrar,
@@ -162,7 +165,8 @@ class BlackjackView(discord.ui.View):
         self.add_item(btn_dobrar)
 
         btn_sair = discord.ui.Button(
-            label="🚪 Sair da Mesa",
+            label="Sair da Mesa",
+            emoji=emoji("triste", "🚪"),
             style=discord.ButtonStyle.danger,
             custom_id="bj_sair",
         )
@@ -297,7 +301,7 @@ class JogarNovamenteView(discord.ui.View):
         self.p = partida_anterior
         self.message = None
 
-    @discord.ui.button(label="🔄 Jogar Novamente", style=discord.ButtonStyle.success)
+    @discord.ui.button(label="Jogar Novamente", emoji=emoji("festa", "🔄"), style=discord.ButtonStyle.success)
     async def jogar_novamente(self, interaction: discord.Interaction, button: discord.ui.Button):
         if str(interaction.user.id) != self.p.user_id:
             await interaction.response.send_message("❌ Este botão não é seu!", ephemeral=True)
@@ -358,7 +362,7 @@ class JogarNovamenteView(discord.ui.View):
             view=view,
         )
 
-    @discord.ui.button(label="🚪 Sair da Mesa", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="Sair da Mesa", emoji=emoji("triste", "🚪"), style=discord.ButtonStyle.secondary)
     async def sair(self, interaction: discord.Interaction, button: discord.ui.Button):
         if str(interaction.user.id) != self.p.user_id:
             await interaction.response.send_message("❌ Este botão não é seu!", ephemeral=True)

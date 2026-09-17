@@ -3,6 +3,7 @@ from discord import app_commands
 from discord.ui import View, Button, Modal, TextInput
 import database
 from utils.visual import cores
+from utils.emojis import emoji
 
 MAX_WISHLIST = 20   # itens por usuário por servidor
 
@@ -17,17 +18,17 @@ class WishlistView(View):
         self.user_id  = user_id
         self.guild_id = guild_id
 
-    @discord.ui.button(label="➕ Adicionar", style=discord.ButtonStyle.success)
+    @discord.ui.button(label="Adicionar", emoji=emoji("joinha", "➕"), style=discord.ButtonStyle.success)
     async def adicionar(self, interaction: discord.Interaction, button: Button):
         await interaction.response.send_modal(AdicionarModal(self.user_id, self.guild_id))
 
-    @discord.ui.button(label="📋 Ver lista", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="Ver lista", emoji="📋", style=discord.ButtonStyle.primary)
     async def ver(self, interaction: discord.Interaction, button: Button):
         await interaction.response.defer(ephemeral=True)
         embed = await _embed_lista(self.user_id, self.guild_id)
         await interaction.followup.send(embed=embed, ephemeral=True)
 
-    @discord.ui.button(label="🗑 Remover", style=discord.ButtonStyle.danger)
+    @discord.ui.button(label="Remover", emoji=emoji("triste", "🗑"), style=discord.ButtonStyle.danger)
     async def remover(self, interaction: discord.Interaction, button: Button):
         await interaction.response.defer(ephemeral=True)
         itens = await _buscar_itens(self.user_id, self.guild_id)

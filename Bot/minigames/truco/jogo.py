@@ -5,6 +5,7 @@ from minigames.truco.canvas import gerar_mesa, gerar_imagem_mao, montar_stats_ro
 from minigames.truco.baralho import criar_baralho, forca_carta, carta_nome, VALORES
 from rate_limiter import rate_limiter
 from utils.visual import cores
+from utils.emojis import emoji
 
 PROXIMO_TRUCO = {
     "paulista": {1: 3, 3: 6, 6: 9, 9: 12},
@@ -161,7 +162,7 @@ class LobbyTrucoView(View):
         self.key = key; self.partidas = partidas
         self.tipo = tipo; self.formato = formato
 
-    @discord.ui.button(label="✅ Entrar", style=discord.ButtonStyle.green)
+    @discord.ui.button(label="Entrar", emoji=emoji("joinha", "✅"), style=discord.ButtonStyle.green)
     async def entrar(self, interaction: discord.Interaction, button: Button):
         if self.key not in self.partidas:
             return await interaction.response.send_message("❌ Lobby expirou.", ephemeral=True)
@@ -185,7 +186,7 @@ class LobbyTrucoView(View):
         await interaction.response.edit_message(
             embed=criar_embed_lobby_truco(jogadores, self.tipo, self.formato), view=self)
 
-    @discord.ui.button(label="❌ Sair", style=discord.ButtonStyle.red)
+    @discord.ui.button(label="Sair", emoji=emoji("triste", "❌"), style=discord.ButtonStyle.red)
     async def sair(self, interaction: discord.Interaction, button: Button):
         if self.key not in self.partidas:
             return await interaction.response.send_message("❌ Lobby expirou.", ephemeral=True)

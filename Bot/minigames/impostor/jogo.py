@@ -8,6 +8,7 @@ from minigames.impostor.canvas import gerar_imagem_vitoria_final
 from rate_limiter import rate_limiter
 import database
 from utils.visual import cores
+from utils.emojis import emoji
 
 # ── Embed do Lobby ────────────────────────────────────────────────────────────
 def criar_embed_lobby(jogadores):
@@ -31,7 +32,7 @@ class LobbyView(View):
         self.key      = key
         self.partidas = partidas
 
-    @discord.ui.button(label="✅ Entrar", style=discord.ButtonStyle.green)
+    @discord.ui.button(label="Entrar", emoji=emoji("joinha", "✅"), style=discord.ButtonStyle.green)
     async def entrar(self, interaction: discord.Interaction, button: Button):
         # Verifica se a partida ainda existe (bot pode ter reiniciado)
         if self.key not in self.partidas:
@@ -51,7 +52,7 @@ class LobbyView(View):
         jogadores.append(interaction.user)
         await interaction.response.edit_message(embed=criar_embed_lobby(jogadores), view=self)
 
-    @discord.ui.button(label="❌ Sair", style=discord.ButtonStyle.red)
+    @discord.ui.button(label="Sair", emoji=emoji("triste", "❌"), style=discord.ButtonStyle.red)
     async def sair(self, interaction: discord.Interaction, button: Button):
         if self.key not in self.partidas:
             await interaction.response.send_message(

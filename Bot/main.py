@@ -364,8 +364,20 @@ async def comando_limpar_promos(ctx):
 @bot.command(name="servidores")
 @commands.is_owner()
 async def servidores(ctx):
-    lista = "\n".join([f"{g.name} — `{g.id}`" for g in bot.guilds])
-    await ctx.send(f"**Servidores ({len(bot.guilds)}):**\n{lista}")
+    linhas = [f"{g.name} — `{g.id}`" for g in bot.guilds]
+    cabecalho = f"**Servidores ({len(bot.guilds)}):**"
+
+    blocos, atual = [], cabecalho
+    for linha in linhas:
+        if len(atual) + len(linha) + 1 > 1900:
+            blocos.append(atual)
+            atual = linha
+        else:
+            atual += "\n" + linha
+    blocos.append(atual)
+
+    for bloco in blocos:
+        await ctx.send(bloco)
 
 # ── on_ready ──────────────────────────────────────────────────────────────────
 @bot.event

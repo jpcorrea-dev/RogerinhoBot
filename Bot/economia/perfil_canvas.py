@@ -6,13 +6,13 @@ from config import VERSAO
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# ── Paleta Premium ────────────────────────────────────────────────────────────
-AZUL_ESCURO  = (10,  12,  28)    # Fundo base profundo
-AZUL_MEDIO   = (20,  25,  60)    # Gradiente
-AZUL_DISCORD = (88, 101, 242) 
-AZUL_CLARO   = (114, 137, 218)   # Accent principal
-ROXO_VIBRANTE= (175,  70, 255)   # Gradiente de destaque
-DOURADO      = (255, 215,   0)   # Título e destaque
+# ── Paleta Premium (alinhada ao tema Neon Arcade do bot) ──────────────────────
+AZUL_ESCURO  = (12,  8,  24)    # Fundo base profundo (levemente arroxeado)
+AZUL_MEDIO   = (24,  16, 50)    # Gradiente
+AZUL_DISCORD = (0, 229, 255)    # Azul neon — anel do avatar e barra de progresso
+AZUL_CLARO   = (120, 210, 255)  # Azul neon mais claro — valor do card "NÍVEL"
+ROXO_VIBRANTE= (157,  78, 221)  # Roxo neon — cor principal, luz de fundo
+DOURADO      = (255, 184,   0)  # Título, ranking e destaque premium
 BRANCO       = (255, 255, 255)
 CINZA_CLARO  = (200, 205, 230)
 CINZA_TEXTO  = (150, 155, 180)
@@ -63,18 +63,19 @@ def limpar_texto(texto: str) -> str:
 
 def desenhar_fundo_premium(img):
     """Fundo com gradiente radial e luzes neon (Efeito Vitrine)"""
+    w, h = img.size
     draw = ImageDraw.Draw(img)
     # Fundo escuro base
-    draw.rectangle([0, 0, W, H], fill=AZUL_ESCURO)
+    draw.rectangle([0, 0, w, h], fill=AZUL_ESCURO)
 
     # Criando luzes neon borradas no fundo
-    glow_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    glow_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     g_draw = ImageDraw.Draw(glow_layer)
     
     # Luz roxa no topo direito
-    g_draw.ellipse([W-300, -100, W+100, 300], fill=(*ROXO_VIBRANTE, 60))
+    g_draw.ellipse([w-300, -100, w+100, 300], fill=(*ROXO_VIBRANTE, 60))
     # Luz azul no canto inferior esquerdo
-    g_draw.ellipse([-200, H-400, 200, H], fill=(*AZUL_DISCORD, 50))
+    g_draw.ellipse([-200, h-400, 200, h], fill=(*AZUL_DISCORD, 50))
     
     # Aplica um mega blur para espalhar a luz
     glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(80))
@@ -84,8 +85,8 @@ def desenhar_fundo_premium(img):
     import random
     rng = random.Random(42)
     for _ in range(40):
-        x = rng.randint(0, W)
-        y = rng.randint(0, H)
+        x = rng.randint(0, w)
+        y = rng.randint(0, h)
         sz = rng.choice([1, 2])
         al = rng.randint(20, 100)
         draw.ellipse([x, y, x+sz, y+sz], fill=(*BRANCO, al))
@@ -174,10 +175,14 @@ async def gerar_perfil_canvas(
     boost_valor: str = "",
 ) -> io.BytesIO:
 
-    img  = Image.new("RGBA", (W, H), AZUL_ESCURO)
-    draw = ImageDraw.Draw(img)
+    # A altura da imagem cresce um pouco quando o painel de boost vai ser
+    # exibido, pra ele nunca sobrepor o rodapé.
+    agora      = int(time.time())
+    boost_ativo = boost_expira > agora
+    H_final    = H + (100 if boost_ativo else 0)
 
-    # ── Pré-carrega ícones dos cards (36x36, RGBA) ────────────────────────────
+    img  = Image.new("RGBA", (W, H_final), AZUL_ESCURO)
+    draw = ImageDraw.Draw(img)
     ICON_SIZE = 36
     def carregar_icone(nome):
         try:
@@ -272,8 +277,7 @@ async def gerar_perfil_canvas(
     desenhar_barra_progresso(draw, 60, bar_y + 55, W - 120, 20, progresso_pct, AZUL_DISCORD)
 
     # 6. Painel de Boost (Opcional, só renderiza se ativo)
-    agora = int(time.time())
-    if boost_expira > agora:
+    if boost_ativo:
         b_y = bar_y + 130
         criar_painel_glassmorphism(img, 40, b_y, W - 40, b_y + 80, raio=16, tint=(*DOURADO, 15))
         draw = ImageDraw.Draw(img)
@@ -287,10 +291,10 @@ async def gerar_perfil_canvas(
         desenhar_texto_sombra(draw, (W//2, b_y + 55), f"Expira em {horas}h {mins}m", f_pequena, CINZA_CLARO, anchor="mm")
 
     # 7. Rodapé e Borda Externa
-    draw.text((W // 2, H - 25), f"ROGERINHO {VERSAO}", fill=(*CINZA_TEXTO, 120), font=f_pequena, anchor="mm")
+    draw.text((W // 2, H_final - 25), f"ROGERINHO {VERSAO}", fill=(*CINZA_TEXTO, 120), font=f_pequena, anchor="mm")
     
     # Borda sutil em volta da imagem inteira
-    ImageDraw.Draw(img).rounded_rectangle([1, 1, W-2, H-2], radius=16, outline=(255,255,255,20), width=2)
+    ImageDraw.Draw(img).rounded_rectangle([1, 1, W-2, H_final-2], radius=16, outline=(255,255,255,20), width=2)
 
     buffer = io.BytesIO()
     img.save(buffer, format="PNG")

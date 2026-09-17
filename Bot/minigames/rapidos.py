@@ -91,7 +91,7 @@ def registrar(bot):
                 menu.callback = self._escolher_menu(menu)
                 self.add_item(menu)
             sair = discord.ui.Button(
-                label="Desistir", style=discord.ButtonStyle.danger, row=2,
+                label="Desistir", emoji=emoji("triste", "🚪"), style=discord.ButtonStyle.danger, row=2,
                 disabled=self.finalizada, custom_id="forca_sair"
             )
             sair.callback = self._sair

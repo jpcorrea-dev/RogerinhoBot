@@ -9,6 +9,7 @@ from discord.ui import View, Button, Modal, TextInput, Select
 
 import database
 from utils.visual import cores
+from utils.emojis import emoji
 from loja.pix import gerar_qr_pix_bytes
 from loja.db_helpers import (
     buscar_produto, estoque_disponivel, buscar_variacoes,
@@ -396,7 +397,7 @@ class ComprarView(View):
         self.produto_id = produto_id
         self.comprar_btn.custom_id = f"loja_comprar:{produto_id}"
 
-    @discord.ui.button(label="🛒 Comprar", style=discord.ButtonStyle.success)
+    @discord.ui.button(label="Comprar", emoji="🛒", style=discord.ButtonStyle.success)
     async def comprar_btn(self, interaction: discord.Interaction, button: Button):
         produto = await buscar_produto(self.produto_id)
         if not produto or not produto.get("ativo"):
@@ -597,7 +598,7 @@ class TicketCompraView(View):
         self.adicionar_btn.custom_id = f"loja_add_carrinho:{self.canal_id}"
         self.cancelar_btn.custom_id = f"loja_cancelar:{self.canal_id}"
 
-    @discord.ui.button(label="✅ Já paguei", style=discord.ButtonStyle.success)
+    @discord.ui.button(label="Já paguei", emoji=emoji("confirmado", "✅"), style=discord.ButtonStyle.success)
     async def ja_paguei_btn(self, interaction: discord.Interaction, button: Button):
         # Defer logo de cara: o que vem depois (vários updates no banco,
         # editar a mensagem do ticket, logar no canal de pedidos) pode
@@ -641,7 +642,7 @@ class TicketCompraView(View):
                 view=view_confirmar,
             )
 
-    @discord.ui.button(label="➕ Adicionar produto", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="Adicionar produto", emoji="➕", style=discord.ButtonStyle.secondary)
     async def adicionar_btn(self, interaction: discord.Interaction, button: Button):
         itens = await pedidos_do_ticket(self.canal_id)
         if not itens or not any(p["status"] in STATUS_ABERTOS for p in itens):
@@ -660,7 +661,7 @@ class TicketCompraView(View):
             view=ProdutoCarrinhoSelectView(produtos, interaction.channel), ephemeral=True,
         )
 
-    @discord.ui.button(label="❌ Cancelar", style=discord.ButtonStyle.danger)
+    @discord.ui.button(label="Cancelar", emoji=emoji("triste", "❌"), style=discord.ButtonStyle.danger)
     async def cancelar_btn(self, interaction: discord.Interaction, button: Button):
         # Mesmo motivo do ja_paguei_btn: sem o defer, o update no banco +
         # atualizar anúncio + logar no canal facilmente passa dos 3s, a
@@ -776,7 +777,7 @@ class AvaliacaoView(View):
         self.guild_id = guild_id
         self.avaliar_btn.custom_id = f"loja_avaliar:{self.canal_ticket_id}"
 
-    @discord.ui.button(label="⭐ Avaliar essa compra", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="Avaliar essa compra", emoji="⭐", style=discord.ButtonStyle.primary)
     async def avaliar_btn(self, interaction: discord.Interaction, button: Button):
         await interaction.response.send_modal(AvaliacaoModal(self.canal_ticket_id, self.guild_id))
 
@@ -806,7 +807,7 @@ class ConfirmarPagamentoView(View):
         self.canal_id = int(canal_id)
         self.confirmar_btn.custom_id = f"loja_confirmar:{self.canal_id}"
 
-    @discord.ui.button(label="✅ Confirmar pagamento", style=discord.ButtonStyle.success)
+    @discord.ui.button(label="Confirmar pagamento", emoji=emoji("aprovado", "✅"), style=discord.ButtonStyle.success)
     async def confirmar_btn(self, interaction: discord.Interaction, button: Button):
         config = await database.get_config(str(interaction.guild.id)) or {}
         if not _eh_staff_da_loja(config, interaction.user):

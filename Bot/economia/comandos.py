@@ -105,7 +105,7 @@ def registrar(bot):
                 super().__init__(timeout=30)
                 self.confirmado = False
 
-            @discord.ui.button(label="Sim, resetar", style=discord.ButtonStyle.danger)
+            @discord.ui.button(label="Sim, resetar", emoji=emoji("apreensivo", "⚠️"), style=discord.ButtonStyle.danger)
             async def confirmar(self, inter: discord.Interaction, button: discord.ui.Button):
                 self.confirmado = True
                 await database.db_delete("ranking", {"id_servidor": guild_id})
@@ -115,7 +115,7 @@ def registrar(bot):
                     embed=None, view=None)
                 self.stop()
 
-            @discord.ui.button(label="Cancelar", style=discord.ButtonStyle.secondary)
+            @discord.ui.button(label="Cancelar", emoji=emoji("joinha", "👍"), style=discord.ButtonStyle.secondary)
             async def cancelar(self, inter: discord.Interaction, button: discord.ui.Button):
                 await inter.response.edit_message(
                     content=f"{emoji('triste', '❌')} Reset cancelado.", embed=None, view=None)

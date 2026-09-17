@@ -10,6 +10,7 @@ from i18n import t
 from economia.moedas import adicionar_coins, get_ou_criar_carteira
 from minigames.termo.termo_canvas import gerar_frame, animar_revelacao
 from economia.hall import atualizar_hall_da_fama
+from utils.emojis import emoji
 from utils.emojis import emoji, reagir
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -93,7 +94,7 @@ def registrar(bot):
             self.autor = autor
             self.partida_id = partida_id
 
-        @discord.ui.button(label="🚪 Desistir", style=discord.ButtonStyle.danger)
+        @discord.ui.button(label="Desistir", emoji=emoji("triste", "🚪"), style=discord.ButtonStyle.danger)
         async def desistir(self, interaction: discord.Interaction, button: discord.ui.Button):
             if interaction.user != self.autor:
                 try:

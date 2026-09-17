@@ -17,6 +17,7 @@ BRANCO       = (255, 255, 255)
 BG           = ( 12,  18,  14)
 CINZA        = ( 90, 105,  90)
 PONTOS_COR   = (150, 220, 140)
+ROXO_NEON    = (157,  78, 221)   # segundo brilho de fundo -- mesma família visual do perfil/hall
 
 W, H = 1000, 1500
 
@@ -127,6 +128,9 @@ def _fundo():
     glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ImageDraw.Draw(glow).ellipse([W // 2 - 360, -120, W // 2 + 360, 440],
                                   fill=(*VERDE, 30))
+    # Segundo brilho, roxo neon, no rodapé -- une o visual com o perfil e o Hall da Fama
+    ImageDraw.Draw(glow).ellipse([-250, H - 500, 250, H + 50],
+                                  fill=(*ROXO_NEON, 20))
     glow = glow.filter(ImageFilter.GaussianBlur(100))
     img.paste(glow, (0, 0), glow)
 

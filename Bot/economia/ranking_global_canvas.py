@@ -17,6 +17,7 @@ BG           = ( 12,  10,  22)
 CARD         = ( 26,  22,  46)
 CINZA        = ( 90,  80, 130)
 COINS_COR    = (255, 200,  50)
+AZUL_NEON    = (  0, 229, 255)   # segundo brilho de fundo -- mesma família visual do perfil/hall
 
 W, H = 1000, 1500
 
@@ -138,26 +139,52 @@ def _coins_direita(img, draw, right_x, y, valor_str, font, cor):
 
 # ── Fundo ─────────────────────────────────────────────────────────────────────
 
-def _fundo():
-    img = Image.new("RGBA", (W, H), BG)
+def _fundo(altura=H):
+    img = Image.new("RGBA", (W, altura), BG)
     draw = ImageDraw.Draw(img)
 
     # Glow dourado suave no topo
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    glow = Image.new("RGBA", (W, altura), (0, 0, 0, 0))
     ImageDraw.Draw(glow).ellipse([W // 2 - 360, -120, W // 2 + 360, 440],
                                   fill=(*OURO_ESCURO, 28))
+    # Segundo brilho, azul neon, no rodapé -- une o visual com o perfil e o Hall da Fama
+    ImageDraw.Draw(glow).ellipse([-250, altura - 500, 250, altura + 50],
+                                  fill=(*AZUL_NEON, 22))
     glow = glow.filter(ImageFilter.GaussianBlur(100))
     img.paste(glow, (0, 0), glow)
 
     # Borda dourada tênue
-    draw.rectangle([0, 0, W - 1, H - 1], outline=(*OURO_ESCURO, 70), width=3)
+    draw.rectangle([0, 0, W - 1, altura - 1], outline=(*OURO_ESCURO, 70), width=3)
     return img
 
 
 # ── Gerador Principal ─────────────────────────────────────────────────────────
 
 async def gerar_ranking_global_canvas(bot, dados: list) -> io.BytesIO:
-    img  = _fundo()
+    # Layout do pódio (mesmos parâmetros usados mais abaixo) -- calculado aqui
+    # primeiro só pra descobrir a altura necessária da imagem antes de criá-la,
+    # assim a lista (posições 4-10) nunca invade o rodapé quando o servidor
+    # tem o ranking cheio.
+    podio_cfg = {
+        1: {"cy": 290, "raio": 95},
+        2: {"cy": 345, "raio": 78},
+        3: {"cy": 365, "raio": 70},
+    }
+    n_podio = min(3, len(dados))
+    max_y_podio = 0
+    for pos in range(1, n_podio + 1):
+        cfg = podio_cfg[pos]
+        partidas_y = cfg["cy"] + cfg["raio"] + 34 + 56 + 42
+        max_y_podio = max(max_y_podio, partidas_y + 32)
+    if max_y_podio == 0:
+        max_y_podio = 200
+
+    sep_y_calc    = max_y_podio + 20
+    lista_y0_calc = sep_y_calc + 32
+    n_lista       = max(0, min(10, len(dados)) - 3)
+    altura        = max(H, lista_y0_calc + n_lista * 120 + 170)
+
+    img  = _fundo(altura)
     draw = ImageDraw.Draw(img)
 
     f_titulo  = _fonte(74)
@@ -266,8 +293,8 @@ async def gerar_ranking_global_canvas(bot, dados: list) -> io.BytesIO:
         _coins_direita(img, draw, W - 72, cty, f"{coins:,}", f_coins_l, COINS_COR)
 
     # ── Rodapé ────────────────────────────────────────────────────────────────
-    draw.line([(60, H - 72), (W - 60, H - 72)], fill=(*OURO, 45), width=1)
-    _sombra(draw, (W // 2, H - 38),
+    draw.line([(60, altura - 72), (W - 60, altura - 72)], fill=(*OURO, 45), width=1)
+    _sombra(draw, (W // 2, altura - 38),
             "Rogerinho  •  rogerinho-bot.vercel.app/coins",
             f_detalhe, OURO_ESCURO, anchor="mm")
 
