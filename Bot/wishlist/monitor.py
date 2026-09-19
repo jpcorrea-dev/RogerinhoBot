@@ -169,6 +169,7 @@ def _embed_promo(jogo: dict, membro: discord.Member) -> discord.Embed:
 
 def registrar_task(bot):
 
+    @tasks.loop(minutes=1)
     async def monitorar_wishlist():
         try:
             todos = await database.db_select("wishlist", {"notificado": False})
