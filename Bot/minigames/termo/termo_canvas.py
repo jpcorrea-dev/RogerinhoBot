@@ -9,6 +9,11 @@ COR_FUNDO        = (18,  18,  19)
 COR_CELULA_VAZIA = (18,  18,  19)
 COR_BORDA_VAZIA  = (58,  58,  60)
 COR_BORDA_ATIVA  = (134, 134, 134)
+COR_VERDE        = (83, 141, 78)
+COR_AMARELO      = (181, 159, 59)
+COR_CINZA        = (58, 58, 60)
+COR_FRENTE       = (255, 255, 255)
+COR_MARCA_AGUA   = (255, 255, 255, 120)
 
 FRAMES_FLIP = [
     {"escala_y": 1.0,  "fase": "frente"},
@@ -68,6 +73,7 @@ def gerar_frame(
 
     W, H, cel, gap, pad = calcular_dimensoes(n_letras)
     fonte = carregar_fonte(tamanho_fonte(n_letras))
+    fonte_marca = carregar_fonte(18)
 
     img  = Image.new("RGB", (W, H), COR_FUNDO)
     draw = ImageDraw.Draw(img)
@@ -125,7 +131,8 @@ async def animar_revelacao(message, tentativas, linha_revelada, n_letras, tentat
     import discord
 
     MAX_EDITS = 4
-    colunas = list(range(passo - 1, n_letras, passo))
+    passo = max(1, n_letras // MAX_EDITS)
+    colunas = list(range(0, n_letras, passo))
     if colunas[-1] != n_letras - 1:
         colunas.append(n_letras - 1)
 
