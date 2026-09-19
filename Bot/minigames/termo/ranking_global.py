@@ -14,7 +14,6 @@ async def _buscar_ranking(limit: int = 10):
 
 
 async def _posicao_usuario(user_id: str, top: list) -> tuple:
-    """Retorna (posicao, vitorias, pontos) do usuário. Busca completa se não estiver no top."""
     for i, row in enumerate(top):
         if row.get("user_id") == user_id:
             return i + 1, int(row.get("vitorias", 0)), int(row.get("pontos_termo", 0))
@@ -46,7 +45,6 @@ def registrar(bot):
             )
             return
 
-        # ── Gera o canvas do Termo ────────────────────────────────────────────
         try:
             buf     = await gerar_termo_ranking_canvas(bot, top)
             arquivo = discord.File(fp=buf, filename="termo_ranking.png")
@@ -54,7 +52,6 @@ def registrar(bot):
             print(f"[TERMO-RANKING] Erro canvas: {e}")
             arquivo = None
 
-        # ── Posição do usuário ─────────────────────────────────────────────────
         pos_real, vitorias_real, pontos_real = await _posicao_usuario(user_id, top)
 
         if pos_real and pos_real <= 10:
@@ -66,7 +63,6 @@ def registrar(bot):
         else:
             pos_txt = "📍 Você ainda não venceu nenhuma partida de Termo. Use `r!termo` para começar!"
 
-        # ── Embed público (canvas) ─────────────────────────────────────────────
         embed_pub = discord.Embed(
             title="🟩  Ranking Global — Termo",
             description="Os maiores campeões do Termo em todos os servidores.\n\u200b",
@@ -76,7 +72,6 @@ def registrar(bot):
             embed_pub.set_image(url="attachment://termo_ranking.png")
         embed_pub.set_footer(text="Rogerinho  •  Vitórias no minigame Termo")
 
-        # ── Embed ephemeral (posição) — só para quem chamou ─────────────────────
         embed_priv = discord.Embed(description=pos_txt, color=cores.SUCESSO)
 
         if arquivo:

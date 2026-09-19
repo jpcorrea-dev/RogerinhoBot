@@ -43,17 +43,14 @@ class AjudaSelect(discord.ui.Select):
         super().__init__(placeholder="🔎 Escolha uma categoria...", options=options)
 
     async def callback(self, interaction: discord.Interaction):
-        # Cor principal da nova identidade visual — roxo neon do Rogerinho
         embed = discord.Embed(color=cores.PRIMARIA)
 
         if self.values[0] == "home":
             embed.title       = await t(self.guild_id, "ajuda_home_titulo")
             embed.description = await t(self.guild_id, "ajuda_home_desc")
 
-            # Adiciona o avatar do bot no canto superior direito
             embed.set_thumbnail(url=interaction.client.user.display_avatar.url)
 
-            # Colunas de links inspiradas na Loritta (image_b1fdea.png)
             embed.add_field(
                 name="📋 Lista de Comandos",
                 value="https://rogerinho-bot.vercel.app/#comandos",
@@ -151,10 +148,8 @@ def registrar(bot):
             description = await t(guild_id, "ajuda_home_desc"),
             color       = cores.PRIMARIA
         )
-        # Seta o thumbnail inicial com o avatar do bot
         embed.set_thumbnail(url=bot.user.display_avatar.url)
 
-        # Grid inicial de links estruturado em colunas
         embed.add_field(
             name="📋 Lista de Comandos",
             value="https://rogerinho-bot.vercel.app/#comandos",
@@ -186,5 +181,4 @@ def registrar(bot):
         guild_id   = str(interaction.guild_id) if interaction.guild_id else "dm"
         is_premium = await verificar_premium(guild_id)
         await interaction.response.defer(ephemeral=False)
-        # Agora o comando Slash reutiliza a estrutura centralizada sem duplicar código
         await _enviar_ajuda(guild_id, interaction.user, interaction.followup.send, is_premium)

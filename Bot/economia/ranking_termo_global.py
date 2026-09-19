@@ -8,7 +8,6 @@ TABELA = "ranking_termo_global"
 
 
 async def somar_pontos_termo(user_id: str, nome: str, pontos: int):
-    """Soma pontos do Termo na tabela GLOBAL (independe de servidor), igual à carteira_global de coins."""
     rows  = await database.db_select(TABELA, {"user_id": user_id})
     atual = int(rows[0]["pontos"]) if rows else 0
     await database.db_insert(TABELA, {

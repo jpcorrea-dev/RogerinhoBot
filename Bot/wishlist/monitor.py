@@ -1,4 +1,5 @@
 import os
+import time
 import aiohttp
 import discord
 from discord.ext import tasks
@@ -7,17 +8,11 @@ from economia.premium import verificar_premium
 from utils.visual import cores
 
 STEAM_KEY           = os.getenv("STEAM_API_KEY", "")
-CHECK_INTERVAL_FREE = 30   # minutos — plano grátis
-CHECK_INTERVAL_PRO  =  5   # minutos — Rogerinho Pro
+CHECK_INTERVAL_FREE = 15
 
 
-# ── Steam: verifica se app está em promoção ───────────────────────────────────
 
 async def _preco_steam(app_id: str) -> dict | None:
-    """
-    Retorna dict com info de preço ou None se não encontrou / erro.
-    Keys: nome, preco_original, preco_atual, desconto, url
-    """
     try:
         async with aiohttp.ClientSession() as s:
             url = (
@@ -36,11 +31,11 @@ async def _preco_steam(app_id: str) -> dict | None:
             preco    = app_data.get("price_overview")
 
             if not preco:
-                return None   # jogo gratuito ou sem preço
+                return None
 
             desconto = preco.get("discount_percent", 0)
             if desconto <= 0:
-                return None   # sem desconto
+                return None
 
             return {
                 "nome":             nome,
@@ -57,7 +52,6 @@ async def _preco_steam(app_id: str) -> dict | None:
 
 
 async def _buscar_appid_por_nome(nome: str) -> str | None:
-    """Fallback: busca AppID quando não foi salvo no cadastro."""
     try:
         async with aiohttp.ClientSession() as s:
             url = "https://api.steampowered.com/ISteamApps/GetAppList/v2/"
@@ -76,10 +70,8 @@ async def _buscar_appid_por_nome(nome: str) -> str | None:
     return None
 
 
-# ── Epic: verifica promos ativas ──────────────────────────────────────────────
 
 async def _promos_epic() -> list[dict]:
-    """Retorna lista de jogos em promoção na Epic agora."""
     try:
         async with aiohttp.ClientSession() as s:
             url = (
@@ -107,13 +99,12 @@ async def _promos_epic() -> list[dict]:
             if not ofertas:
                 continue
 
-            # Busca preço com desconto
             price_info = el.get("price", {}).get("totalPrice", {})
             desconto   = price_info.get("discountPrice", 0)
             original   = price_info.get("originalPrice", 0)
 
             if original == 0 or desconto >= original:
-                continue  # gratuito ou sem desconto real
+                continue
 
             pct = round((1 - desconto / original) * 100)
             if pct <= 0:
@@ -145,7 +136,6 @@ async def _promos_epic() -> list[dict]:
         return []
 
 
-# ── Embed de notificação ──────────────────────────────────────────────────────
 
 def _embed_promo(jogo: dict, membro: discord.Member) -> discord.Embed:
     plat_nome  = "Steam" if jogo["plataforma"] == "steam" else "Epic Games"
@@ -176,11 +166,9 @@ def _embed_promo(jogo: dict, membro: discord.Member) -> discord.Embed:
     return embed
 
 
-# ── Task principal ────────────────────────────────────────────────────────────
 
 def registrar_task(bot):
 
-    @tasks.loop(minutes=CHECK_INTERVAL_PRO)   # roda a cada 5 min; filtra grátis internamente
     async def monitorar_wishlist():
         try:
             todos = await database.db_select("wishlist", {"notificado": False})
@@ -191,8 +179,7 @@ def registrar_task(bot):
         if not todos:
             return
 
-        import time as _time
-        agora_min = int(_time.time()) // 60   # minuto atual
+        agora_min = int(time.time() // 60)
 
         promos_epic = await _promos_epic()
         epic_nomes  = {p["nome"].lower(): p for p in promos_epic}
@@ -205,14 +192,12 @@ def registrar_task(bot):
             app_id    = item.get("app_id")
             item_id   = item.get("id")
 
-            # Pro: verifica a cada 5 min. Grátis: só nos ciclos múltiplos de 30 min
             is_pro = await verificar_premium(guild_id) if guild_id else False
             if not is_pro and (agora_min % CHECK_INTERVAL_FREE != 0):
                 continue
 
             promo = None
 
-            # ── Verifica promoção ──────────────────────────────────────────────
             if plat == "steam":
                 if not app_id:
                     app_id = await _buscar_appid_por_nome(nome_jogo)
@@ -226,15 +211,11 @@ def registrar_task(bot):
                 promo = epic_nomes.get(nome_jogo.lower())
 
             if not promo:
-                continue   # não está em promoção
+                continue
 
-            # A pessoa pode ter marcado "só avisar quando ficar 100% grátis"
-            # ao adicionar o item pelo dashboard — nesse caso, ignora
-            # descontos que não sejam totais.
             if item.get("so_gratis") and promo.get("desconto", 0) < 100:
                 continue
 
-            # ── Busca guild e canal ────────────────────────────────────────────
             guild = bot.get_guild(int(guild_id)) if guild_id else None
             if not guild:
                 continue
@@ -245,7 +226,6 @@ def registrar_task(bot):
 
             embed = _embed_promo(promo, membro)
 
-            # ── DM ────────────────────────────────────────────────────────────
             try:
                 dm_embed = embed.copy()
                 dm_embed.description = (
@@ -253,9 +233,8 @@ def registrar_task(bot):
                 )
                 await membro.send(embed=dm_embed)
             except discord.Forbidden:
-                pass   # DM fechada — tudo bem, ainda posta no canal
+                pass
 
-            # ── Canal de promos do servidor ───────────────────────────────────
             try:
                 cfg      = await database.get_config(guild_id)
                 canal_id = cfg.get("canal_steam") if cfg else None
@@ -270,7 +249,6 @@ def registrar_task(bot):
             except Exception as e:
                 print(f"[WISHLIST] Erro ao postar canal: {e}")
 
-            # ── Marca como notificado ─────────────────────────────────────────
             await database.db_update("wishlist", {"id": item_id}, {"notificado": True})
 
     bot.monitorar_wishlist = monitorar_wishlist

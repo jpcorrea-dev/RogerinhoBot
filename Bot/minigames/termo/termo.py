@@ -15,13 +15,11 @@ from utils.emojis import emoji, reagir
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# ── Carrega banco de palavras ──────────────────────────────────────────────────
 with open(os.path.join(BASE_DIR, "termo_palavras.json"), "r", encoding="utf-8") as f:
     BANCO_PALAVRAS = json.load(f)
 
 MAX_TENTATIVAS = 6
 
-# Pontos e coins por tamanho de palavra
 RECOMPENSAS = {
     4:  {"pontos": 1,  "coins": 1},
     5:  {"pontos": 2,  "coins": 4},
@@ -32,7 +30,6 @@ RECOMPENSAS = {
     10: {"pontos": 7,  "coins": 20},
 }
 
-# Multiplicador de bônus por tentativa
 BONUS_TENTATIVAS = {
     1: 5.0,
     2: 4.0,
@@ -40,34 +37,26 @@ BONUS_TENTATIVAS = {
     4: 2.0
 }
 
-# Partidas ativas: {(guild_id, user_id): estado}
 partidas_termo = {}
 
 def normalizar(texto: str) -> str:
-    """Remove acentos para comparação."""
     return ''.join(
         c for c in unicodedata.normalize('NFD', texto.lower())
         if unicodedata.category(c) != 'Mn'
     )
 
 def avaliar_tentativa(chute: str, palavra: str) -> list:
-    """
-    Retorna lista de dicts com letra e estado.
-    estado: 'verde', 'amarelo', 'cinza'
-    """
     chute_norm   = normalizar(chute)
     palavra_norm = normalizar(palavra)
     n            = len(palavra_norm)
     resultado    = [{"letra": chute[i], "estado": "cinza"} for i in range(n)]
     usado        = [False] * n
 
-    # Primeiro passo: verdes
     for i in range(n):
         if chute_norm[i] == palavra_norm[i]:
             resultado[i]["estado"] = "verde"
             usado[i] = True
 
-    # Segundo passo: amarelos
     for i in range(n):
         if resultado[i]["estado"] == "verde":
             continue
@@ -149,7 +138,6 @@ def registrar(bot):
         partida_id = object()
         view = None
 
-        # Inicia estado da partida
         partidas_termo[key] = {
             "palavra":      palavra,
             "tamanho":      tamanho,
@@ -161,7 +149,6 @@ def registrar(bot):
         }
 
         try:
-            # Manda imagem inicial com botão de desistir
             buf     = gerar_frame([], 0, tamanho,
                                   mensagem=f"Adivinhe a palavra de {tamanho} letras! Digite no chat.")
             arquivo = discord.File(fp=buf, filename="termo.png")
@@ -177,7 +164,6 @@ def registrar(bot):
                 return
             partidas_termo[key]["message"] = msg
 
-            # Loop de jogo
             def check(m):
                 return (
                     m.author == ctx.author
@@ -204,13 +190,11 @@ def registrar(bot):
 
                 chute = resposta.content.strip().lower()
 
-                # Tenta deletar mensagem do jogador
                 try:
                     await resposta.delete()
                 except Exception:
                     pass
 
-                # Valida tamanho
                 if len(normalizar(chute)) != tamanho:
                     await enviar_seguro(
                         ctx,
@@ -218,18 +202,15 @@ def registrar(bot):
                     )
                     continue
 
-                # Valida que é só letras
                 if not chute.isalpha():
                     await enviar_seguro(ctx, "Use apenas letras!", delete_after=3)
                     continue
 
-                # Avalia
                 resultado = avaliar_tentativa(chute, palavra)
                 estado["tentativas"].append(resultado)
                 estado["tentativa_n"] += 1
                 n_tentativa = estado["tentativa_n"]
 
-                # Anima revelação
                 animacao_ok = await animar_revelacao(
                     message         = estado["message"],
                     tentativas      = estado["tentativas"],
@@ -241,18 +222,15 @@ def registrar(bot):
                     estado["ativa"] = False
                     return
 
-                # Verifica vitória
                 if all(c["estado"] == "verde" for c in resultado):
                     estado["ativa"] = False
 
-                    # Calcula recompensas com bônus
                     base_pontos = RECOMPENSAS[tamanho]["pontos"]
                     base_coins  = RECOMPENSAS[tamanho]["coins"]
                     mult        = BONUS_TENTATIVAS.get(n_tentativa, 1.0)
                     pontos_final = int(base_pontos * mult)
                     coins_final  = int(base_coins  * mult)
 
-                    # Salva pontos no ranking
                     rows_r = await database.db_select("ranking", {"user_id": user_id, "id_servidor": guild_id})
                     atual  = rows_r[0]["pontos"] if rows_r else 0
                     await database.db_insert("ranking", {
@@ -271,7 +249,6 @@ def registrar(bot):
                             {"user_id": user_id},
                             {"partidas_jogadas": atual_p + 1})
 
-                    # Ranking global do Termo (/termo-ranking) — soma cross-server
                     rows_tg  = await database.db_select("termo_global", {"user_id": user_id})
                     atual_v  = int(rows_tg[0].get("vitorias") or 0)     if rows_tg else 0
                     atual_pt = int(rows_tg[0].get("pontos_termo") or 0) if rows_tg else 0
@@ -282,7 +259,6 @@ def registrar(bot):
                         "pontos_termo": atual_pt + pontos_final,
                     }, upsert=True)
 
-                    # Mensagem de vitória
                     bonus_txt = f" (bônus {mult}x por acertar em {n_tentativa} tentativa{'s' if n_tentativa > 1 else ''}!)" if mult > 1 else ""
                     buf_final = gerar_frame(
                         estado["tentativas"], n_tentativa, tamanho,
@@ -304,7 +280,6 @@ def registrar(bot):
                     partidas_termo.pop(key, None)
                     return
 
-                # Verifica derrota
                 if n_tentativa >= MAX_TENTATIVAS:
                     estado["ativa"] = False
 
@@ -327,7 +302,6 @@ def registrar(bot):
                     partidas_termo.pop(key, None)
                     return
 
-                # Continua — atualiza imagem com estado atual
                 buf_atual = gerar_frame(
                     estado["tentativas"], n_tentativa, tamanho,
                     mensagem=f"Tentativa {n_tentativa + 1}/{MAX_TENTATIVAS}"
@@ -339,9 +313,6 @@ def registrar(bot):
                     estado["ativa"] = False
                     return
         finally:
-            # Garante que a partida NUNCA fique travada caso algo dê
-            # errado no meio do jogo (ex: erro transitório 503 do Discord) —
-            # sem isso, o usuário ficava impedido de jogar de novo pra sempre.
             if view:
                 view.stop()
             if partidas_termo.get(key, {}).get("partida_id") is partida_id:

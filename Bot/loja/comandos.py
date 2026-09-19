@@ -76,9 +76,6 @@ async def _todas_variacoes_esgotadas(variacoes: list[dict]) -> bool:
 
 
 def _eh_staff_da_loja(config: dict, membro: discord.Member) -> bool:
-    """Só admin do servidor ou quem tem o cargo configurado como staff da
-    loja pode cancelar pedidos de outras pessoas e confirmar pagamentos —
-    é a única barreira contra alguém confirmar o próprio pagamento falso."""
     if membro.guild_permissions.administrator:
         return True
     cargo_staff_id = config.get("loja_cargo_staff")
@@ -96,9 +93,6 @@ async def _fechar_ticket(canal, delay: int = 10):
 
 
 def _timestamp_discord(iso_str) -> str:
-    """Converte o timestamp ISO do Supabase pro formato dinâmico do Discord —
-    cada pessoa que olhar o canal de recibos vê no fuso dela, sem cálculo
-    manual de hora nenhum."""
     if not iso_str:
         return "—"
     try:
@@ -110,8 +104,6 @@ def _timestamp_discord(iso_str) -> str:
 
 
 def _view_recibo(pedido: dict, view_confirmar=None) -> View | None:
-    """Monta a view do recibo: botão de confirmar (se veio) + link direto
-    pro canal do ticket, pra staff já cair no comprovante do comprador."""
     canal_ticket_id = pedido.get("canal_ticket_id")
     if not canal_ticket_id and view_confirmar is None:
         return None
@@ -125,12 +117,6 @@ def _view_recibo(pedido: dict, view_confirmar=None) -> View | None:
 
 async def _logar_ticket(guild, config, canal_ticket_id, titulo, cor: int = cores.PRIMARIA,
                          nota: str = None, view=None, comprovante_url: str = None) -> bool:
-    """Manda (ou atualiza) o recibo do TICKET INTEIRO no canal de recibos —
-    um carrinho com vários produtos gera UMA SÓ mensagem, listando todos os
-    itens, editada durante toda a vida do pedido (criado → pagou → confirmado
-    → etc). Se vier `view` (ex: botão de confirmar pagamento), ela é anexada
-    — e um botão de link pro canal do ticket sempre é adicionado.
-    Retorna True se conseguiu mandar/atualizar, False caso contrário."""
     canal_id = config.get("loja_canal_pedidos")
     if not canal_id:
         return False
@@ -174,7 +160,7 @@ async def _logar_ticket(guild, config, canal_ticket_id, titulo, cor: int = cores
             await msg.edit(embed=embed, view=view_final)
             return True
         except (discord.NotFound, discord.Forbidden):
-            pass  # mensagem antiga sumiu — cai no fallback de mandar uma nova
+            pass
         except Exception as e:
             print(f"⚠️ Loja: erro ao editar recibo do ticket {canal_ticket_id}: {e}")
 
@@ -189,10 +175,6 @@ async def _logar_ticket(guild, config, canal_ticket_id, titulo, cor: int = cores
 
 
 async def _atualizar_anuncio_estoque(bot, produto_id: int):
-    """Reflete o estoque disponível (real menos o que está reservado em
-    tickets abertos) no anúncio publicado — chamado logo depois de qualquer
-    evento que mexe nisso (pedido criado/cancelado/expirado), e também roda
-    periodicamente pra pegar edições feitas direto no painel."""
     produto = await buscar_produto(produto_id)
     if not produto or not produto.get("publicado") or not produto.get("mensagem_anuncio_id"):
         return
@@ -207,7 +189,6 @@ async def _atualizar_anuncio_estoque(bot, produto_id: int):
         return
 
     try:
-        await rate_limiter.acquire()  # garante espaçamento GLOBAL entre chamadas ao Discord
         msg = await canal.fetch_message(int(produto["mensagem_anuncio_id"]))
     except (discord.NotFound, discord.Forbidden):
         return
@@ -233,7 +214,6 @@ async def _atualizar_anuncio_estoque(bot, produto_id: int):
         view.comprar_btn.style = discord.ButtonStyle.secondary
 
     try:
-        await rate_limiter.acquire()  # garante espaçamento GLOBAL entre chamadas ao Discord
         await msg.edit(embed=embed, view=view)
         bot.add_view(view, message_id=msg.id)
     except Exception as e:
@@ -241,8 +221,6 @@ async def _atualizar_anuncio_estoque(bot, produto_id: int):
 
 
 async def _entregar_produto(guild, membro, produto, pedido) -> str:
-    """Executa a entrega automática (cargo/DM) e retorna um resumo do que
-    aconteceu, pra mostrar no ticket."""
     partes = []
 
     cargo_id = produto.get("cargo_id")
@@ -272,7 +250,6 @@ async def _entregar_produto(guild, membro, produto, pedido) -> str:
     return " · ".join(partes) if partes else "Confirmado."
 
 
-# ── Modal: quantidade + e-mail opcional ──────────────────────────────────────
 
 class QuantidadeModal(Modal, title="Finalizar compra"):
     quantidade = TextInput(label="Quantidade", default="1", max_length=3, required=True)
@@ -283,7 +260,6 @@ class QuantidadeModal(Modal, title="Finalizar compra"):
         super().__init__()
         self.produto = produto
         self.estoque_disp = estoque_disp
-        self.ticket_existente = ticket_existente  # se vier preenchido, é "adicionar ao carrinho" em vez de criar ticket novo
 
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
@@ -324,7 +300,6 @@ class QuantidadeModal(Modal, title="Finalizar compra"):
             await criar_ticket_compra(interaction, self.produto, qtd, email_val, valor_total, cupom_dict)
 
 
-# ── View: seletor de variação (P/M/G, planos, etc) ────────────────────────────
 
 class VariacaoSelect(Select):
     def __init__(self, variacoes: list[dict]):
@@ -356,7 +331,6 @@ class VariacaoSelectView(View):
         self.add_item(VariacaoSelect(variacoes))
 
 
-# ── View: seletor de produto pra adicionar num carrinho já aberto ────────────
 
 class ProdutoCarrinhoSelect(Select):
     def __init__(self, produtos: list[dict], ticket_existente: discord.TextChannel):
@@ -389,7 +363,6 @@ class ProdutoCarrinhoSelectView(View):
         self.add_item(ProdutoCarrinhoSelect(produtos, ticket_existente))
 
 
-# ── View: botão "Comprar" no anúncio (persistente) ───────────────────────────
 
 class ComprarView(View):
     def __init__(self, produto_id: int):
@@ -421,7 +394,6 @@ class ComprarView(View):
         await interaction.response.send_modal(QuantidadeModal(produto, disp))
 
 
-# ── Criação do ticket ─────────────────────────────────────────────────────────
 
 async def criar_ticket_compra(interaction: discord.Interaction, produto: dict, quantidade: int, email,
                                valor_total: int = None, cupom_dict: dict = None):
@@ -484,10 +456,6 @@ async def criar_ticket_compra(interaction: discord.Interaction, produto: dict, q
 
 async def adicionar_item_ao_carrinho(interaction: discord.Interaction, canal: discord.TextChannel, produto: dict,
                                       quantidade: int, valor_total: int, cupom_dict: dict, email):
-    """Acrescenta mais um item ao MESMO ticket (carrinho) — em vez de abrir
-    um canal novo, só cria mais uma linha de pedido presa ao ticket atual e
-    atualiza a ÚNICA mensagem de Pix do ticket com o novo total (nunca manda
-    um QR novo, sempre edita o mesmo, pra não poluir o canal)."""
     guild = interaction.guild
     config = await database.get_config(str(guild.id)) or {}
     expira_em = datetime.now(timezone.utc) + timedelta(minutes=TIMEOUT_PAGAMENTO_MINUTOS)
@@ -514,10 +482,6 @@ async def adicionar_item_ao_carrinho(interaction: discord.Interaction, canal: di
 
 
 async def _atualizar_mensagem_ticket(guild: discord.Guild, canal: discord.TextChannel, config: dict):
-    """UMA única mensagem no ticket — lista todos os itens do carrinho, o
-    total a pagar e o QR Pix (com o Copia-e-Cola dentro do próprio embed).
-    Sempre EDITA essa mesma mensagem (trocando até a imagem do QR) em vez de
-    mandar uma nova a cada item adicionado, pra não poluir o canal."""
     itens = await pedidos_do_ticket(canal.id)
     itens_ativos = [p for p in itens if p["status"] != "cancelado"]
     if not itens_ativos:
@@ -588,7 +552,6 @@ async def _atualizar_mensagem_ticket(guild: discord.Guild, canal: discord.TextCh
         await database.db_update("loja_pedidos", {"id": p["id"]}, {"mensagem_resumo_id": str(msg.id)})
 
 
-# ── View: botões dentro do ticket (Já paguei / Cancelar) — persistente ───────
 
 class TicketCompraView(View):
     def __init__(self, canal_id: int):
@@ -600,11 +563,6 @@ class TicketCompraView(View):
 
     @discord.ui.button(label="Já paguei", emoji=emoji("confirmado", "✅"), style=discord.ButtonStyle.success)
     async def ja_paguei_btn(self, interaction: discord.Interaction, button: Button):
-        # Defer logo de cara: o que vem depois (vários updates no banco,
-        # editar a mensagem do ticket, logar no canal de pedidos) pode
-        # passar dos 3s que o Discord dá pra responder, e a interação
-        # expira ("Unknown interaction", 404) — igual aconteceu no
-        # cancelar_btn.
         await interaction.response.defer()
 
         itens = await pedidos_do_ticket(self.canal_id)
@@ -617,8 +575,6 @@ class TicketCompraView(View):
         cargo_staff_id = config.get("loja_cargo_staff")
         mencao_staff = f"<@&{cargo_staff_id}>" if cargo_staff_id else "@staff (nenhum cargo configurado)"
 
-        # Marca TODOS os itens pendentes de uma vez só — o comprador não
-        # precisa avisar item por item, mesmo com 10 produtos no carrinho.
         for item in pendentes:
             await database.db_update("loja_pedidos", {"id": item["id"]}, {"status": "aguardando_confirmacao"})
 
@@ -663,13 +619,6 @@ class TicketCompraView(View):
 
     @discord.ui.button(label="Cancelar", emoji=emoji("triste", "❌"), style=discord.ButtonStyle.danger)
     async def cancelar_btn(self, interaction: discord.Interaction, button: Button):
-        # Mesmo motivo do ja_paguei_btn: sem o defer, o update no banco +
-        # atualizar anúncio + logar no canal facilmente passa dos 3s, a
-        # interação expira e o followup.send quebra com "Unknown
-        # interaction" — foi exatamente isso que apareceu nos logs. Com
-        # isso o pedido cancelava certinho, mas a pessoa não via
-        # confirmação nenhuma e o canal do ticket nunca fechava sozinho
-        # (a linha do _fechar_ticket nem chegava a rodar).
         await interaction.response.defer()
 
         itens = await pedidos_do_ticket(self.canal_id)
@@ -687,9 +636,6 @@ class TicketCompraView(View):
 
         for item in abertos:
             await database.db_update("loja_pedidos", {"id": item["id"]}, {"status": "cancelado"})
-        # Deduplica: se o carrinho tinha 2x do mesmo produto, atualiza o
-        # anúncio dele só 1 vez (evita rajada de requisições repetidas pro
-        # Discord, que pode disparar rate limit do Cloudflare).
         for produto_id in {item["produto_id"] for item in abertos}:
             await _atualizar_anuncio_estoque(interaction.client, produto_id)
 
@@ -702,9 +648,7 @@ class TicketCompraView(View):
         asyncio.create_task(_fechar_ticket(interaction.channel, delay=10))
 
 
-# ── View: botão de confirmação (só staff) — persistente ──────────────────────
 
-# ── Avaliação pós-compra (DM pro comprador depois da entrega) ────────────────
 
 def _estrelas(nota: int) -> str:
     return "⭐" * nota + "☆" * (5 - nota)
@@ -783,10 +727,6 @@ class AvaliacaoView(View):
 
 
 async def _pedir_avaliacao(membro: discord.Member, canal_ticket_id: int, guild_id: int, nomes_produtos: list[str]):
-    """Manda UMA ÚNICA DM pro comprador pedindo pra avaliar a compra depois
-    que os produtos foram entregues — mesmo com vários itens no carrinho, é
-    só um pedido de avaliação, cobrindo o pedido inteiro. Se a DM estiver
-    fechada, só ignora — não é bloqueante pro fluxo de confirmação."""
     if not membro:
         return
     try:
@@ -852,8 +792,6 @@ class ConfirmarPagamentoView(View):
             nomes_produtos.append(f"{produto['nome']} x{pedido['quantidade']}")
             resultados.append(f"**{produto['nome']}** x{pedido['quantidade']} — {resultado_entrega}")
 
-        # Deduplica por produto (mesmo esquema do cancelar_btn) — evita
-        # buscar a mesma mensagem de anúncio várias vezes seguidas.
         for produto_id in {p["produto_id"] for p in pendentes}:
             await _atualizar_anuncio_estoque(interaction.client, produto_id)
 
@@ -862,9 +800,6 @@ class ConfirmarPagamentoView(View):
         await _logar_ticket(interaction.guild, config, self.canal_id, "✅ Pagamento confirmado", cor=cores.SUCESSO,
                              nota=f"Confirmado por {interaction.user.mention}\n{resumo_entrega}")
 
-        # O clique pode ter vindo do canal de recibos (fluxo normal) ou do
-        # próprio ticket (fallback sem recibos configurado) — em qualquer
-        # caso, quem precisa saber é o comprador, lá no ticket dele.
         ticket_canal = interaction.guild.get_channel(self.canal_id)
         if ticket_canal and ticket_canal.id != interaction.channel.id:
             try:
@@ -872,12 +807,8 @@ class ConfirmarPagamentoView(View):
             except Exception:
                 pass
 
-        # Uma ÚNICA avaliação por ticket — mesmo que o carrinho tenha vários
-        # produtos, o comprador só recebe UM pedido de avaliação.
         await _pedir_avaliacao(membro, self.canal_id, int(pendentes[0]["guild_id"]), nomes_produtos)
 
-        # Só fecha o ticket se não sobrou nenhum outro item aberto nesse
-        # mesmo carrinho — senão os outros itens ainda em aberto ficam sem canal.
         canal_ref = ticket_canal or interaction.channel
         if canal_ref:
             itens_atualizados = await pedidos_do_ticket(canal_ref.id)
@@ -891,7 +822,6 @@ class ConfirmarPagamentoView(View):
                 asyncio.create_task(_fechar_ticket(canal_ref, delay=30))
 
 
-# ── Setup: tasks + reidratação de views (chamado a partir do main.py) ────────
 
 def registrar(bot):
 
@@ -926,7 +856,7 @@ def registrar(bot):
             await ctx.author.send(embed=embed)
             await ctx.send("📬 Te mandei no privado!", delete_after=6)
         except discord.Forbidden:
-            await ctx.send(embed=embed)  # DM fechada — manda aqui mesmo
+            pass
 
     @meuspedidos.error
     async def meuspedidos_error(ctx, error):
@@ -941,7 +871,7 @@ def registrar(bot):
                 if produto.get("mensagem_anuncio_id"):
                     continue
                 if produto.get("produto_pai_id"):
-                    continue  # variação (P/M/G, plano, etc) não vira anúncio próprio — quem publica é o produto-pai
+                    continue
                 canal_id = produto.get("canal_anuncio_id")
                 if not canal_id:
                     continue
@@ -958,7 +888,6 @@ def registrar(bot):
                 embed = montar_embed_produto(produto, disp, variacoes)
                 view = ComprarView(produto["id"])
                 try:
-                    await rate_limiter.acquire()  # garante espaçamento GLOBAL entre chamadas ao Discord
                     msg = await canal.send(embed=embed, view=view)
                     await database.db_update("loja_produtos", {"id": produto["id"]}, {"mensagem_anuncio_id": str(msg.id)})
                     bot.add_view(view, message_id=msg.id)
@@ -1007,8 +936,6 @@ def registrar(bot):
                 if not canal:
                     continue
 
-                # Só fecha o canal se não sobrou nenhum outro item aberto
-                # nesse mesmo carrinho — senão os outros itens perdem o ticket.
                 itens_ticket = await pedidos_do_ticket(canal_id)
                 ainda_abertos = [p for p in itens_ticket if p["status"] in STATUS_ABERTOS]
                 await _atualizar_mensagem_ticket(guild, canal, config)
@@ -1019,8 +946,6 @@ def registrar(bot):
                         pass
                     asyncio.create_task(_fechar_ticket(canal, delay=10))
 
-            # Deduplica por produto (mesmo esquema do confirmar/cancelar) —
-            # evita rajada de fetch_message repetido pro mesmo anúncio.
             for produto_id in produtos_para_atualizar:
                 await _atualizar_anuncio_estoque(bot, produto_id)
         except Exception as e:
@@ -1028,9 +953,6 @@ def registrar(bot):
 
     @tasks.loop(minutes=3)
     async def atualizar_anuncios_estoque():
-        """Rede de segurança: os pontos que mexem em estoque/reserva (criar,
-        cancelar, expirar) já atualizam o anúncio na hora — essa task pega o
-        que passar batido, incluindo estoque editado direto no painel."""
         try:
             produtos = await database.db_select("loja_produtos", {"publicado": True})
             for produto in produtos:
@@ -1040,10 +962,6 @@ def registrar(bot):
             print(f"❌ Loja: erro atualizar_anuncios_estoque: {e}")
 
     async def on_message_comprovante(message: discord.Message):
-        """Escuta os canais de ticket da loja: se o COMPRADOR postar uma
-        imagem enquanto o pedido está aguardando confirmação, guarda como
-        comprovante, atualiza o recibo (mesma mensagem, editada) e avisa
-        no ticket que já foi recebido."""
         if message.author.bot or not message.guild or not message.attachments:
             return
 
@@ -1063,9 +981,9 @@ def registrar(bot):
         pedido = pedidos[0]
 
         if str(message.author.id) != str(pedido["user_id"]):
-            return  # só o comprador conta como comprovante — staff pode postar o que quiser sem disparar isso
+            return
         if pedido.get("comprovante_url"):
-            return  # já tem comprovante — não fica reprocessando toda mensagem nova
+            return
 
         await database.db_update("loja_pedidos", {"id": pedido["id"]}, {"comprovante_url": imagem.url})
 
@@ -1084,16 +1002,12 @@ def registrar(bot):
     bot.add_listener(on_message_comprovante, "on_message")
 
     async def registrar_views_persistentes():
-        """Chamado 1x no on_ready do main.py — sem isso, os botões de
-        anúncios/tickets antigos param de responder depois de um restart."""
         try:
             produtos = await database.db_select("loja_produtos", {"publicado": True})
             for p in produtos:
                 if p.get("mensagem_anuncio_id"):
                     bot.add_view(ComprarView(p["id"]))
 
-            # As views agora são por TICKET (canal), não por pedido — um
-            # carrinho com 5 itens tem só 1 canal, então dedupe pelos canais.
             pedidos_aguardando_pagamento = await database.db_select("loja_pedidos", {"status": "aguardando_pagamento"})
             canais_aguardando_pagamento = {p["canal_ticket_id"] for p in pedidos_aguardando_pagamento if p.get("canal_ticket_id")}
             for canal_id in canais_aguardando_pagamento:

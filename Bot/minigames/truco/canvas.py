@@ -1,6 +1,3 @@
-"""
-canvas.py — Renderiza a mesa de truco como imagem PNG
-"""
 
 import io
 import os
@@ -334,10 +331,6 @@ def gerar_imagem_mao(cartas: list) -> io.BytesIO:
 
 
 def montar_stats_rodada(estado, historico_maos, parcial=False, vencedor_rodada=None) -> list:
-    """
-    Monta a lista de stats para exibir no canvas ao fim da rodada.
-    historico_maos: lista de dicts {'carta_forte': (pid, carta), 'vencedor': dupla_idx}
-    """
     stats = []
     for i, mao in enumerate(historico_maos):
         pid_forte, carta_forte = mao["carta_forte"]

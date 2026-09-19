@@ -42,7 +42,6 @@ def gerar_forca(palavra, descobertas, erros, letras_usadas):
     draw.text((72, 101), "Descubra a palavra antes que o boneco seja completado", font=carregar_fonte(18), fill=SUAVE)
     draw.text((W - 72, 66), f"{len(erros)} / 6 ERROS", font=carregar_fonte(22), fill=VERMELHO if erros else TEXTO, anchor="ra")
 
-    # Estrutura da forca e boneco progressivo.
     base_x, base_y = 175, 435
     draw.line((base_x - 70, base_y, base_x + 120, base_y), fill=DOURADO, width=8)
     draw.line((base_x, base_y, base_x, 150), fill=DOURADO, width=8)

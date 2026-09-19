@@ -12,16 +12,12 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 W, H = 1000, 1500
 
-# ── Paleta "Neon Arcade" — mesmo tema do cartão de perfil ─────────────────────
 FUNDO_ESCURO = (12, 8, 24)
 ROXO_NEON    = (157, 78, 221)
 AZUL_NEON    = (0, 229, 255)
 BRANCO       = (255, 255, 255)
 
 CORES_MEDALHA = {
-    1: (255, 200, 40),    # ouro
-    2: (205, 213, 227),   # prata
-    3: (207, 142, 74),    # bronze
 }
 
 
@@ -33,7 +29,6 @@ def _fonte(nome, tamanho):
 
 
 def _fundo_neon(img):
-    """Gradiente escuro + luzes neon + estrelas — igual ao cartão de perfil, pra manter a mesma cara."""
     w, h = img.size
     draw = ImageDraw.Draw(img)
     draw.rectangle([0, 0, w, h], fill=FUNDO_ESCURO)
@@ -54,7 +49,6 @@ def _fundo_neon(img):
 
 
 def _painel_vidro(img, x1, y1, x2, y2, raio=22, cor_borda=None, tint=(255, 255, 255, 12)):
-    """Painel glassmorphism — mesma técnica usada no cartão de perfil."""
     regiao = img.crop((x1, y1, x2, y2)).convert("RGBA")
     regiao_borrada = regiao.filter(ImageFilter.GaussianBlur(10))
     vidro = Image.new("RGBA", (x2 - x1, y2 - y1), tint)
@@ -68,7 +62,6 @@ def _painel_vidro(img, x1, y1, x2, y2, raio=22, cor_borda=None, tint=(255, 255, 
 
 
 def _anel_glow(img, cx, cy, raio, cor, espessura=8):
-    """Anel neon com brilho por trás do avatar."""
     glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
     ImageDraw.Draw(glow).ellipse(
         [cx - raio - 6, cy - raio - 6, cx + raio + 6, cy + raio + 6],
@@ -82,7 +75,6 @@ def _anel_glow(img, cx, cy, raio, cor, espessura=8):
 
 
 def _coroa(img, cx, cy, cor=(255, 200, 40)):
-    """Coroa vetorial simples pro 1º lugar, com gemas neon e brilhos."""
     d = ImageDraw.Draw(img)
     pts = [
         (cx - 45, cy + 20), (cx - 45, cy - 10), (cx - 22, cy + 8),
@@ -112,7 +104,6 @@ async def gerar_ranking_canvas(bot, dados_ranking):
     posicoes  = {4: (129, 604), 5: (136, 710), 6: (135, 833), 7: (137, 955),
                  8: (137, 1077), 9: (137, 1200), 10: (137, 1322)}
 
-    # Cartões do pódio, desenhados antes dos avatares (ordem 2,3,1 pra dar profundidade ao 1º)
     for i in (2, 3, 1):
         pos = pos_top[i]
         cx = pos[0] + 70

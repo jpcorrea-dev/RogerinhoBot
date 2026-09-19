@@ -55,7 +55,6 @@ def registrar_tasks(bot):
                 
                 embed = discord.Embed(title=(await t(guild_id,"epic_jogo_gratis")).format(nome=nome_do_jogo),
                                       url=link, color=cores.SUCESSO)
-                # Logo PNG padronizada da Epic Games
                 embed.set_thumbnail(url="https://logospng.org/download/epic-games/epic-games-512.png")
                 
                 embed.add_field(name=await t(guild_id,"promo_por"), value=await t(guild_id,"promo_gratis"), inline=True)
@@ -74,7 +73,6 @@ def registrar_tasks(bot):
                         continue
                     try:
                         mencao = " ".join(f"<@&{cid}>" for cid in (cargos_ids or []) if cid) or None
-                        await rate_limiter.acquire()  # garante espaçamento GLOBAL entre servidores
                         await canal.send(content=mencao, embed=embed, view=view)
                     except discord.Forbidden:
                         print(f"⚠️ Epic: sem permissão no canal {cid} (guild {guild_id}) — configure permissões do bot.")
@@ -92,8 +90,8 @@ def registrar_tasks(bot):
 
     @tasks.loop(hours=1)
     async def verificar_epic_gratis(especifico_canal=None):
-        tarefas = [] # Correção crucial: definida aqui fora
         try:
+            tarefas = []
             url = "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=pt-BR&country=BR&allowCountries=BR"
             async with aiohttp.ClientSession() as session:
                 async with session.get(url) as r:
@@ -101,8 +99,6 @@ def registrar_tasks(bot):
                     jogos = dados_api['data']['Catalog']['searchStore']['elements']
 
             if not especifico_canal:
-                # Remove da tabela `promos` os jogos Epic que já saíram do
-                # catálogo grátis atual, pra tabela não crescer toda semana.
                 try:
                     removidos = await limpar_epic_por_lista(jogos)
                     if removidos:

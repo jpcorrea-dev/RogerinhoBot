@@ -6,23 +6,18 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# ── Paleta (tema Termo / Wordle) ───────────────────────────────────────────────
-VERDE        = (106, 170, 100)   # tile "certo"
 VERDE_ESCURO = ( 58,  92,  54)
 VERDE_SUAVE  = (180, 220, 175)
-AMARELO      = (201, 180,  88)   # tile "posição errada" — usado no 2º lugar
 PRATA        = (192, 192, 192)
 BRONZE       = (205, 127,  50)
 BRANCO       = (255, 255, 255)
 BG           = ( 12,  18,  14)
 CINZA        = ( 90, 105,  90)
 PONTOS_COR   = (150, 220, 140)
-ROXO_NEON    = (157,  78, 221)   # segundo brilho de fundo -- mesma família visual do perfil/hall
 
 W, H = 1000, 1500
 
 
-# ── Fontes ────────────────────────────────────────────────────────────────────
 
 def _fonte(tamanho: int, negrito: bool = False):
     preferencia = (
@@ -40,7 +35,6 @@ def _fonte(tamanho: int, negrito: bool = False):
     return ImageFont.load_default()
 
 
-# ── Limpeza de nomes ──────────────────────────────────────────────────────────
 
 _EMOJI_RE = re.compile(
     "["
@@ -61,7 +55,6 @@ def _limpar(texto: str, limite: int = 16) -> str:
     return texto.strip()[:limite]
 
 
-# ── Helpers visuais ───────────────────────────────────────────────────────────
 
 def _sombra(draw, xy, texto, font, fill, anchor="mm"):
     x, y = xy
@@ -99,7 +92,6 @@ def _circulo(img, avatar_bytes, cx, cy, raio, cor_anel):
 
 
 def _tile(img, x, y, tamanho, cor):
-    """Desenha um quadradinho estilo tile do Termo/Wordle (decoração)."""
     ImageDraw.Draw(img).rounded_rectangle(
         [x, y, x + tamanho, y + tamanho], radius=6, fill=cor
     )
@@ -119,7 +111,6 @@ def _pontos_direita(draw, right_x, y, valor_str, font, cor):
     _sombra(draw, (right_x, y), draw_texto, font, cor, anchor="rm")
 
 
-# ── Fundo ─────────────────────────────────────────────────────────────────────
 
 def _fundo():
     img = Image.new("RGBA", (W, H), BG)
@@ -128,13 +119,11 @@ def _fundo():
     glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ImageDraw.Draw(glow).ellipse([W // 2 - 360, -120, W // 2 + 360, 440],
                                   fill=(*VERDE, 30))
-    # Segundo brilho, roxo neon, no rodapé -- une o visual com o perfil e o Hall da Fama
     ImageDraw.Draw(glow).ellipse([-250, H - 500, 250, H + 50],
                                   fill=(*ROXO_NEON, 20))
     glow = glow.filter(ImageFilter.GaussianBlur(100))
     img.paste(glow, (0, 0), glow)
 
-    # Fileira de tiles decorativos no topo (assinatura visual do Termo)
     cores_deco = [VERDE, AMARELO, VERDE, VERDE, AMARELO]
     tam, gap = 34, 10
     largura_total = len(cores_deco) * tam + (len(cores_deco) - 1) * gap
@@ -146,7 +135,6 @@ def _fundo():
     return img
 
 
-# ── Gerador Principal ─────────────────────────────────────────────────────────
 
 async def gerar_ranking_termo_canvas(bot, dados: list) -> io.BytesIO:
     img  = _fundo()
@@ -160,12 +148,10 @@ async def gerar_ranking_termo_canvas(bot, dados: list) -> io.BytesIO:
     f_pts_l   = _fonte(34)
     f_pos     = _fonte(40)
 
-    # ── Cabeçalho ──────────────────────────────────────────────────────────────
     _sombra(draw, (W // 2, 90),  "RANKING DO TERMO", f_titulo, VERDE_SUAVE, anchor="mt")
     _sombra(draw, (W // 2, 168), "Pontos  •  Todos os servidores", f_sub, VERDE_SUAVE, anchor="mt")
     draw.line([(60, 218), (W - 60, 218)], fill=(*VERDE, 75), width=2)
 
-    # ── Busca avatares ─────────────────────────────────────────────────────────
     avatar_bytes_map = {}
     async with aiohttp.ClientSession() as session:
         for i, row in enumerate(dados[:10], start=1):
@@ -183,7 +169,6 @@ async def gerar_ranking_termo_canvas(bot, dados: list) -> io.BytesIO:
             except Exception:
                 avatar_bytes_map[i] = b""
 
-    # ── Pódio (top 3) ──────────────────────────────────────────────────────────
     podio = {
         1: {"cx": 500, "cy": 320, "raio": 95, "cor": VERDE,   "lim": 13},
         2: {"cx": 195, "cy": 375, "raio": 78, "cor": AMARELO, "lim": 10},
@@ -209,12 +194,10 @@ async def gerar_ranking_termo_canvas(bot, dados: list) -> io.BytesIO:
 
         max_y_podio = max(max_y_podio, pts_y + 32)
 
-    # ── Separador entre pódio e lista ─────────────────────────────────────────
     sep_y    = max_y_podio + 20
     lista_y0 = sep_y + 32
     _separador(draw, sep_y)
 
-    # ── Lista (posições 4–10) ──────────────────────────────────────────────────
     linha_h = 100
 
     for i in range(3, min(10, len(dados))):
@@ -235,7 +218,6 @@ async def gerar_ranking_termo_canvas(bot, dados: list) -> io.BytesIO:
         _sombra(draw, (240, cty), nome, f_nome_l, BRANCO, anchor="lm")
         _pontos_direita(draw, W - 72, cty, f"{pontos:,}", f_pts_l, PONTOS_COR)
 
-    # ── Rodapé ────────────────────────────────────────────────────────────────
     draw.line([(60, H - 72), (W - 60, H - 72)], fill=(*VERDE, 45), width=1)
     _sombra(draw, (W // 2, H - 38),
             "Rogerinho  •  r!termo",

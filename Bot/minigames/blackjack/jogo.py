@@ -1,8 +1,3 @@
-"""
-jogo.py — Blackjack do Rogerinho
-Comando: /blackjack aposta:<valor>
-Botões:  Pedir | Parar | Dobrar (só na 1ª jogada) | Sair
-"""
 
 import io
 import random
@@ -14,8 +9,6 @@ from economia.moedas import get_ou_criar_carteira, adicionar_coins
 from minigames.blackjack.canvas import gerar_mesa
 from utils.emojis import reagir, emoji
 
-# ── Baralho Blackjack ─────────────────────────────────────────────────────────
-# Usa as cartas do truco + 8, 9, 10 se existirem; se não, 8/9/10 têm valor normal
 NAIPES  = ["paus", "copas", "espadas", "ouros"]
 VALORES = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 
@@ -25,7 +18,6 @@ VALOR_CARTA = {
     "J": 10, "Q": 10, "K": 10,
 }
 
-# Partidas ativas: {user_id: EstadoPartida}
 partidas_ativas: dict = {}
 
 
@@ -54,13 +46,11 @@ class EstadoPartida:
         self.user_id      = user_id
         self.guild_id     = guild_id
         self.aposta       = aposta
-        self.coins        = coins       # saldo no início da rodada
         self.nome         = nome
         self.avatar_bytes = avatar_bytes
         self.deck         = criar_baralho()
         self.mao_jogador  = [self._puxar(), self._puxar()]
         self.mao_dealer   = [self._puxar(), self._puxar()]
-        self.primeira_jogada = True     # para double down
         self.encerrada    = False
         self.dobrou       = False
 
@@ -88,7 +78,6 @@ class EstadoPartida:
         self.primeira_jogada = False
 
     def jogar_dealer(self):
-        """Dealer saca até 17+."""
         while self.total_dealer < 17:
             self.mao_dealer.append(self._puxar())
 
@@ -106,17 +95,15 @@ class EstadoPartida:
         return "derrota"
 
     def ganho(self, resultado: str) -> int:
-        """Retorna o valor TOTAL a creditar (já inclui devolução da aposta quando aplicável)."""
         if resultado == "blackjack":
-            return self.aposta + int(self.aposta * 1.5)  # aposta + 150%
+            return self.aposta + int(self.aposta * 1.5)
         if resultado == "vitoria":
-            return self.aposta * 2                        # aposta de volta + lucro
+            return self.aposta * 2
         if resultado == "empate":
-            return self.aposta                            # só devolve a aposta
-        return 0                                          # derrota: já foi descontada
+            return self.aposta
+        return 0
 
 
-# ── View de botões Principal (Mesa do Jogo) ───────────────────────────────────
 
 class BlackjackView(discord.ui.View):
     def __init__(self, partida: EstadoPartida):
@@ -148,7 +135,6 @@ class BlackjackView(discord.ui.View):
         btn_parar.callback = self.parar
         self.add_item(btn_parar)
 
-        # Double down: só na primeira jogada e se tiver saldo
         pode_dobrar = (
             p.primeira_jogada
             and not p.encerrada
@@ -183,7 +169,6 @@ class BlackjackView(discord.ui.View):
 
     async def _renderizar(self, interaction: discord.Interaction,
                            mostrar_dealer=False, resultado=None):
-        # Defer imediato para evitar timeout de 3s do Discord
         await interaction.response.defer()
 
         p   = self.partida
@@ -211,10 +196,8 @@ class BlackjackView(discord.ui.View):
         p   = self.partida
         p.jogar_dealer()
         res   = p.resultado()
-        ganho = p.ganho(res)   # valor total a creditar (0 em derrota)
         p.encerrada = True
-
-        # p.coins = saldo após descontar aposta; ganho já inclui devolução
+        ganho = p.ganho(res)
         novo_saldo = p.coins + ganho
         await database.db_update(
             "carteira_global",
@@ -226,27 +209,22 @@ class BlackjackView(discord.ui.View):
         partidas_ativas.pop(p.user_id, None)
         await self._renderizar(interaction, mostrar_dealer=True, resultado=res)
 
-        # Botão jogar novamente numa nova mensagem
         view_novo = JogarNovamenteView(p)
         msg_novo = await interaction.followup.send(
             f"{'🎉' if res in ('vitoria','blackjack') else '💸'} "
             f"Quer jogar novamente com a mesma aposta de **{p.aposta:,}** 🪙?".replace(",", "."),
             view=view_novo,
             ephemeral=False,
-            wait=True # Garante que o objeto da mensagem seja retornado e salvo
         )
-        view_novo.message = msg_novo # Salva a referência para o timeout apagar depois
 
         if res in ("vitoria", "blackjack"):
             await reagir(msg_novo, "sorrisao", fallback="🎉")
         elif res == "derrota":
             await reagir(msg_novo, "triste", fallback="💸")
-        else:  # empate
             await reagir(msg_novo, "confirmado", fallback="🤝")
 
         self.stop()
 
-    # Botões e Callbacks da Mesa principal
     async def pedir(self, interaction: discord.Interaction):
         if not await self._checar_dono(interaction): return
         p = self.partida
@@ -264,7 +242,6 @@ class BlackjackView(discord.ui.View):
         if not await self._checar_dono(interaction): return
         p = self.partida
         p.dobrar()
-        # Cobra a aposta extra imediatamente
         saldo_atual = p.coins
         await database.db_update(
             "carteira_global",
@@ -293,11 +270,9 @@ class BlackjackView(discord.ui.View):
             partidas_ativas.pop(p.user_id, None)
 
 
-# ── View do Botão Fim de Jogo (Jogar Novamente) ────────────────────────────────
 
 class JogarNovamenteView(discord.ui.View):
     def __init__(self, partida_anterior: "EstadoPartida"):
-        super().__init__(timeout=30) # ⏳ Tempo reduzido para 30 segundos
         self.p = partida_anterior
         self.message = None
 
@@ -331,7 +306,6 @@ class JogarNovamenteView(discord.ui.View):
             
         self.stop()
 
-        # Desconta aposta e cria nova partida
         await database.db_update("carteira_global", {"user_id": self.p.user_id}, {"coins": coins - aposta})
 
         nova = EstadoPartida(
@@ -370,7 +344,6 @@ class JogarNovamenteView(discord.ui.View):
             
         await interaction.response.defer()
         
-        # 🗑️ Tenta deletar a mensagem com os botões ao sair da mesa
         try:
             await interaction.message.delete()
         except Exception:
@@ -387,7 +360,6 @@ class JogarNovamenteView(discord.ui.View):
                 pass
 
 
-# ── Comando ───────────────────────────────────────────────────────────────────
 
 def registrar(bot):
 
@@ -402,7 +374,6 @@ def registrar(bot):
         guild_id = str(interaction.guild_id)
         nome     = interaction.user.display_name
 
-        # Validações
         if aposta <= 0:
             await interaction.response.send_message(
                 "❌ A aposta deve ser maior que zero.", ephemeral=True
@@ -416,7 +387,6 @@ def registrar(bot):
             )
             return
 
-        # Verifica saldo
         carteira = await get_ou_criar_carteira(user_id, nome)
         coins    = int(carteira.get("coins", 0))
 
@@ -428,10 +398,8 @@ def registrar(bot):
             )
             return
 
-        # Defer antes das operações lentas (avatar + canvas)
         await interaction.response.defer()
 
-        # Desconta a aposta imediatamente
         await database.db_update(
             "carteira_global",
             {"user_id": user_id},
@@ -439,7 +407,6 @@ def registrar(bot):
         )
         saldo_apos_aposta = coins - aposta
 
-        # Busca avatar
         av_url = interaction.user.display_avatar.replace(size=128, format="png").url
         import aiohttp
         av_bytes = b""
@@ -451,7 +418,6 @@ def registrar(bot):
         except Exception:
             pass
 
-        # Cria partida
         partida = EstadoPartida(
             user_id      = user_id,
             guild_id     = guild_id,
@@ -462,7 +428,6 @@ def registrar(bot):
         )
         partidas_ativas[user_id] = partida
 
-        # Blackjack imediato?
         if partida.total_jogador == 21:
             partida.jogar_dealer()
             res   = partida.resultado()
@@ -500,7 +465,6 @@ def registrar(bot):
             view_novo.message = msg_novo
             return
 
-        # Jogo normal
         buf = await gerar_mesa(
             jogador_nome   = nome,
             jogador_avatar = av_bytes,

@@ -16,7 +16,6 @@ async def _buscar_ranking(limit: int = 10):
 
 
 async def _posicao_usuario(user_id: str, top: list) -> tuple:
-    """Retorna (posicao, coins) do usuário. Busca completa se não estiver no top."""
     for i, row in enumerate(top):
         if row.get("user_id") == user_id:
             return i + 1, int(row.get("coins", 0))
@@ -48,7 +47,6 @@ def registrar(bot):
             )
             return
 
-        # ── Gera o canvas dourado ──────────────────────────────────────────────
         try:
             buf    = await gerar_ranking_global_canvas(bot, top)
             arquivo = discord.File(fp=buf, filename="ranking_global.png")
@@ -56,7 +54,6 @@ def registrar(bot):
             print(f"[RANKING-GLOBAL] Erro canvas: {e}")
             arquivo = None
 
-        # ── Posição do usuário ─────────────────────────────────────────────────
         pos_real, coins_real = await _posicao_usuario(user_id, top)
 
         if pos_real and pos_real <= 10:
@@ -66,7 +63,6 @@ def registrar(bot):
         else:
             pos_txt = "📍 Você ainda não tem Roger Coins. Use `r!trabalhar` para começar!"
 
-        # ── Embed público (canvas) ─────────────────────────────────────────────
         embed_pub = discord.Embed(
             title="🌍  Ranking Global — Roger Coins",
             description=(
@@ -80,7 +76,6 @@ def registrar(bot):
             text=f"{MARCA}  •  Coins ganhas em minigames, missões e tempo em voz"
         )
 
-        # ── Embed ephemeral (posição + link) — só para quem chamou ────────────
         embed_priv = discord.Embed(
             description=(
                 f"{pos_txt}\n\n"
@@ -89,11 +84,9 @@ def registrar(bot):
             color=cores.PRIMARIA
         )
 
-        # Envia o canvas público no canal
         if arquivo:
             await interaction.followup.send(embed=embed_pub, file=arquivo)
         else:
             await interaction.followup.send(embed=embed_pub)
 
-        # Manda a posição + link só para o usuário (ephemeral)
         await interaction.followup.send(embed=embed_priv, ephemeral=True)

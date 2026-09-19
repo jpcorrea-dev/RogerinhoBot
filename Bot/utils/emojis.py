@@ -23,14 +23,12 @@ def _carregar():
 
 
 def recarregar():
-    """Força reler o emojis_config.json do disco (útil após editar sem reiniciar o bot)."""
     global _cache
     _cache = None
     return _carregar()
 
 
 def emoji(chave: str, fallback: str = "") -> str:
-    """Retorna o emoji customizado para uso dentro de textos e embeds."""
     dados = _carregar().get(chave)
     if dados and dados.get("id") and dados.get("nome"):
         return f"<:{dados['nome']}:{dados['id']}>"
@@ -38,14 +36,6 @@ def emoji(chave: str, fallback: str = "") -> str:
 
 
 async def reagir(mensagem: discord.Message, chave: str, fallback: str = None):
-    """
-    Reage numa mensagem com o emoji customizado do Rogerinho correspondente a `chave`
-    (ex: "feliz", "furioso", "confuso" — veja emojis_config.json pra lista completa).
-
-    Se o emoji ainda não tiver sido cadastrado (id nulo em emojis_config.json) ou a
-    reação falhar por qualquer motivo, cai pro `fallback` (um emoji unicode comum),
-    se algum for passado — assim nunca quebra o fluxo do comando por causa disso.
-    """
     config = _carregar()
     dados  = config.get(chave)
 

@@ -49,15 +49,13 @@ from economia.premium import ativar_premium
 from promocoes.limpeza import limpar_tabela_promos
 
 stripe.api_key = os.getenv("STRIPE_API_KEY")
+ERRO_WEBHOOK_URL = os.getenv("ERRO_WEBHOOK_URL")
 
 DASHBOARD_URL     = "https://rogerinho-bot.vercel.app/dashboard.html"
-ERRO_WEBHOOK_URL  = os.getenv("ERRO_WEBHOOK_URL")  # webhook de um canal privado (#bot-erros) — opcional
 
-# ── Bot ───────────────────────────────────────────────────────────────────────
 intents = discord.Intents.default()
 intents.message_content = True
 intents.members         = True
-intents.voice_states    = True  # necessário para check de voz
 
 bot = commands.Bot(command_prefix="r!", intents=intents, application_id=1489619045115494461)
 
@@ -71,10 +69,8 @@ async def bloquear_comandos_de_prefixo_em_dm(ctx: commands.Context) -> bool:
 
 partidas = {}
 
-# Exposto para o servidor Flask da API usar
 bot_instance = None
 
-# Registra todos os módulos
 eco_cmds.registrar(bot)
 eco_perfil.registrar(bot)
 eco_moedas.registrar(bot)
@@ -96,7 +92,6 @@ wl_cmd.registrar(bot)
 wl_monitor.registrar_task(bot)
 
 
-# ── Task: Requisiçao API / Dashboard  ─────────────────────────────────────────────
 @tasks.loop(minutes=14)
 async def keep_alive_api():
     import aiohttp
@@ -106,7 +101,6 @@ async def keep_alive_api():
     except Exception:
         pass
 
-# ── Assinatura do Premium ─────────────────────────────────────────────
 
 @bot.tree.command(name="premium", description="Adquira o Rogerinho Pro para este servidor")
 @app_commands.guild_only()
@@ -125,7 +119,6 @@ async def premium(interaction: discord.Interaction):
         )
         
 
-        # ── Embed principal ────────────────────────────────────────────────────
         embed = discord.Embed(
             title="👑  Rogerinho Pro",
             description=(
@@ -164,7 +157,6 @@ async def premium(interaction: discord.Interaction):
             embed.set_thumbnail(url=interaction.guild.icon.url)
         embed.set_footer(text="Rogerinho Pro • Pagamento processado pelo Stripe")
 
-        # ── Botões ─────────────────────────────────────────────────────────────
         view = discord.ui.View()
         view.add_item(discord.ui.Button(
             label="👑  Assinar por R$ 4,99/mês",
@@ -193,7 +185,6 @@ async def premium(interaction: discord.Interaction):
         )
 
 
-# ── Slash: /idioma ────────────────────────────────────────────────────────────
 @bot.tree.command(name="idioma", description="Configura o idioma do bot no servidor")
 @app_commands.guild_only()
 @app_commands.choices(escolha=[
@@ -214,7 +205,6 @@ async def idioma_slash_error(interaction: discord.Interaction, error):
         await interaction.response.send_message(
             await t(interaction.guild_id, "permissao_negada"), ephemeral=True)
 
-# ── Slash: /iniciar ───────────────────────────────────────────────────────────
 @bot.tree.command(name="iniciar", description="Inicia um jogo")
 @app_commands.guild_only()
 @app_commands.describe(
@@ -252,7 +242,6 @@ async def iniciar(
         )
         return
 
-    # ── Impostor ───────────────────────────────────────────────────────────────
     elif modo.value == "impostor":
         key = (interaction.guild.id, interaction.channel.id)
         if key in partidas:
@@ -264,7 +253,6 @@ async def iniciar(
         await interaction.response.send_message(embed=embed, view=view)
         asyncio.create_task(_rodar_lobby_impostor(interaction, key, guild_id))
 
-    # ── Truco ──────────────────────────────────────────────────────────────────
     elif modo.value == "truco":
         if tipo_truco is None or formato is None:
             await interaction.response.send_message(
@@ -290,7 +278,6 @@ async def iniciar(
 
 
 async def _rodar_lobby_impostor(interaction, key, guild_id):
-    """Roda o lobby do Impostor em background sem bloquear o event loop."""
     await asyncio.sleep(30)
     if key not in partidas:
         return
@@ -317,7 +304,6 @@ async def _rodar_lobby_impostor(interaction, key, guild_id):
         partidas.pop(key, None)
 
 async def _rodar_lobby_truco(interaction, key, tipo, fmt, max_j, guild_id):
-    """Roda o lobby do Truco em background sem bloquear o event loop."""
     await asyncio.sleep(60)
     if key not in partidas:
         return
@@ -343,10 +329,6 @@ async def comando_ativar_premium(ctx, guild_id: str = None, dias: int = 30):
 @bot.command(name="limpar-promos")
 @commands.is_owner()
 async def comando_limpar_promos(ctx):
-    """Limpeza pontual da tabela `promos`: remove entradas de servidores que
-    saíram do bot, promoções Steam já encerradas e jogos grátis da Epic que
-    já saíram do catálogo atual. Rode isso 1x para zerar o acúmulo antigo —
-    daqui pra frente a tabela se mantém limpa sozinha."""
     await ctx.send("🧹 Iniciando limpeza da tabela `promos`... isso pode levar alguns minutos.")
     try:
         removidos_guild, removidos_steam, removidos_epic = await limpar_tabela_promos(bot)
@@ -379,14 +361,17 @@ async def servidores(ctx):
     for bloco in blocos:
         await ctx.send(bloco)
 
-# ── on_ready ──────────────────────────────────────────────────────────────────
 @bot.event
 async def on_ready():
     global bot_instance
     bot_instance = bot
     await database.init_db()
     print(f"✅ Rogerinho Online {VERSAO}")
-    print(f"WEBHOOK_SECRET carregado: {os.getenv('STRIPE_WEBHOOK_SECRET')[:8]}...", flush=True)
+    webhook_secret = os.getenv("STRIPE_WEBHOOK_SECRET")
+    if webhook_secret:
+        print(f"WEBHOOK_SECRET carregado: {webhook_secret[:8]}...", flush=True)
+    else:
+        print("⚠️ STRIPE_WEBHOOK_SECRET não configurado; webhook de Stripe ficará desativado.", flush=True)
     asyncio.create_task(_avisar_webhook_online())
     if not bot.verificar_promos_pagas.is_running():       bot.verificar_promos_pagas.start()
     if not bot.verificar_epic_gratis.is_running():        bot.verificar_epic_gratis.start()
@@ -419,8 +404,6 @@ async def _avisar_webhook_online():
 
 
 async def _logar_erro_webhook(ctx: commands.Context, error: Exception):
-    """Manda o traceback pro canal privado de erros, se ERRO_WEBHOOK_URL
-    estiver configurado — pra pegar problema antes de alguém reclamar."""
     if not ERRO_WEBHOOK_URL:
         return
     tb = "".join(traceback.format_exception(type(error), error, error.__traceback__))
@@ -443,7 +426,6 @@ async def on_command_error(ctx: commands.Context, error: Exception):
     error = getattr(error, "original", error)
 
     if isinstance(error, commands.CommandNotFound):
-        # Sugere o comando mais parecido em vez de ficar mudo (ex: r!termos -> r!termo)
         nome_digitado = ctx.message.content.split()[0][len(bot.command_prefix):].lower()
         nomes_validos = [c.name for c in bot.commands if not c.hidden]
         sugestao = difflib.get_close_matches(nome_digitado, nomes_validos, n=1, cutoff=0.6)
@@ -483,9 +465,8 @@ async def on_command_error(ctx: commands.Context, error: Exception):
         return
 
     if isinstance(error, commands.CheckFailure):
-        return  # falha de check silenciosa (ex: comando só p/ admin) — não precisa poluir o chat
+        return
 
-    # Qualquer outra coisa é erro de verdade — loga pra staff olhar depois
     print(f"❌ Erro não tratado em {ctx.command}: {error}", flush=True)
     traceback.print_exception(type(error), error, error.__traceback__)
     await _logar_erro_webhook(ctx, error)
@@ -497,8 +478,6 @@ async def on_command_error(ctx: commands.Context, error: Exception):
 
 @bot.event
 async def on_guild_join(guild: discord.Guild):
-    """Checklist rápido pro dono do servidor quando o bot entra — a maior
-    parte da configuração fica bem mais fácil pelo painel do que por comando."""
     embed = discord.Embed(
         title="👋 Valeu por me adicionar!",
         description=(
@@ -523,9 +502,8 @@ async def on_guild_join(guild: discord.Guild):
             await destino.send(embed=embed)
             return
         except discord.Forbidden:
-            pass  # DM fechada — cai no fallback abaixo
+            pass
 
-    # Sem DM disponível: manda no primeiro canal de texto onde o bot pode falar
     for canal in guild.text_channels:
         perms = canal.permissions_for(guild.me)
         if perms.send_messages:
@@ -536,4 +514,7 @@ async def on_guild_join(guild: discord.Guild):
             break
 
 
-bot.run(os.getenv("DISCORD_TOKEN"))
+token = os.getenv("DISCORD_TOKEN")
+if not token:
+    raise RuntimeError("DISCORD_TOKEN não configurado. Configure o token do bot no arquivo .env ou ambiente.")
+bot.run(token)

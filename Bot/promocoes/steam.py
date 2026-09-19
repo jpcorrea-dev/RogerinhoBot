@@ -59,7 +59,6 @@ def registrar_tasks(bot):
                         continue
                     data = info.get("data", {})
 
-                    # --- FILTRO DE CONTEÚDO ADULTO CALIBRADO ---
                     NOTAS_BLOQUEADAS = ["adult only sexual content", "explicit sexual content"]
                     content_ids   = data.get("content_descriptors", {}).get("ids", [])
                     content_notes = (data.get("content_descriptors", {}).get("notes") or "").lower()
@@ -143,7 +142,6 @@ def registrar_tasks(bot):
         
         mencao = " ".join(f"<@&{cid}>" for cid in (cargos_ids or []) if cid) or None
         content_final = " ".join(filter(None, [mencao, conteudo])) or None
-        await rate_limiter.acquire()  # garante espaçamento GLOBAL entre servidores
         await canal.send(content=content_final, embed=embed, view=view)
 
     async def processar_promos(guild_id, canais_ids, jogos_todos, cargos_ids=None, generos_permitidos=None):
@@ -151,7 +149,6 @@ def registrar_tasks(bot):
             jogos = jogos_todos
             if generos_permitidos:
                 jogos = [j for j in jogos if set(j.get("generos", [])) & set(generos_permitidos)]
-            # print(f"🎮 Steam: {len(jogos)} jogos para guild {guild_id}")
             for jogo in jogos:
                 id_app = jogo.get("id")
                 if not id_app: continue
@@ -206,7 +203,6 @@ def registrar_tasks(bot):
                                         nome=nome_jogo, p_ant=f"{preco_antigo/100:.2f}",
                                         p_novo=f"{preco_novo_centavos/100:.2f}"),
                                     color=cores.ERRO)
-                                await rate_limiter.acquire()  # garante espaçamento GLOBAL entre servidores
                                 await canal.send(embed=embed_fim)
                             except discord.Forbidden:
                                 print(f"⚠️ Steam: sem permissão no canal {cid} (guild {guild_id}) — configure permissões do bot.")
@@ -214,10 +210,6 @@ def registrar_tasks(bot):
                                     f"Sem permissão pra enviar mensagem em <#{cid}>. Verifique as permissões do bot nesse canal.")
                             except Exception as e:
                                 print(f"❌ Steam: erro ao enviar fim de promo no canal {cid}: {e}")
-                        # Promoção acabou: remove a linha em vez de só atualizar.
-                        # Se o jogo entrar em promoção de novo no futuro, é tratado
-                        # como uma nova promoção — e a tabela `promos` para de
-                        # crescer sem limite com jogos que já saíram de oferta.
                         await database.db_delete("promos",
                             {"id_jogo": id_jogo_str, "guild_id": guild_id})
         except Exception as e:
@@ -225,7 +217,7 @@ def registrar_tasks(bot):
 
     @tasks.loop(hours=1)
     async def verificar_promos_pagas(especifico_canal=None):
-        tarefas = [] # Correção crucial: definida aqui fora
+        tarefas = []
         if especifico_canal:
             gid = str(especifico_canal.guild.id)
             cfg = await database.get_config(gid) or {}

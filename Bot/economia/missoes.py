@@ -70,7 +70,6 @@ def registrar(bot):
             )
 
         if coins_pendentes > 0 and not row.get("coins_recebidas"):
-            # Recompensa vai para a carteira GLOBAL
             await adicionar_coins(user_id, coins_pendentes)
             await database.db_update("missoes_progresso",
                 {"user_id": user_id, "guild_id": guild_id},
@@ -84,11 +83,9 @@ def registrar(bot):
 
 
 async def verificar_missao_partida(user_id: str, guild_id: str):
-    """Chamado quando o jogador termina uma partida do Impostor."""
     await atualizar_missao(user_id, guild_id, "jogou_partida", True)
 
 async def verificar_missao_pontos(user_id: str, guild_id: str, pontos: int):
-    """Chamado quando o jogador ganha pontos."""
     row = await database.get_missoes(user_id, guild_id)
     if row:
         atual = int(row.get("pontos_dia", 0))

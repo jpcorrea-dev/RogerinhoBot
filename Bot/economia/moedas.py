@@ -8,10 +8,8 @@ from i18n import t
 TRABALHAR_COOLDOWN = 4 * 3600
 COINS_MINIGAME     = 15
 
-# ── Carteira Global ────────────────────────────────────────────────────────────
 
 async def get_ou_criar_carteira(user_id: str, nome: str = ""):
-    """Retorna (ou cria) a carteira global do usuário."""
     row = await database.get_carteira_global(user_id)
     if not row:
         await database.db_insert("carteira_global", {
@@ -24,7 +22,6 @@ async def get_ou_criar_carteira(user_id: str, nome: str = ""):
     return row
 
 async def adicionar_coins(user_id: str, quantidade: int, nome: str = ""):
-    """Incremento atômico na carteira global. Usa RPC se disponível."""
     await get_ou_criar_carteira(user_id, nome)
 
     session = await database.get_session()
@@ -38,7 +35,6 @@ async def adicionar_coins(user_id: str, quantidade: int, nome: str = ""):
     except Exception:
         pass
 
-    # Fallback se a RPC não existir
     rows = await database.db_select("carteira_global", {"user_id": user_id})
     if rows:
         atual = int(rows[0].get("coins", 0))
@@ -47,10 +43,8 @@ async def adicionar_coins(user_id: str, quantidade: int, nome: str = ""):
             {"coins": atual + quantidade}
         )
 
-# ── Perfil por Servidor (boost de pontos) ─────────────────────────────────────
 
 async def get_ou_criar_perfil_servidor(user_id: str, guild_id: str):
-    """Retorna (ou cria) o perfil do usuário neste servidor."""
     row = await database.get_perfil_servidor(user_id, guild_id)
     if not row:
         await database.db_insert("perfil_servidor", {
@@ -64,7 +58,6 @@ async def get_ou_criar_perfil_servidor(user_id: str, guild_id: str):
     return row
 
 async def tem_boost_pontos(user_id: str, guild_id: str):
-    """Retorna (multiplicador, alvo) se boost de pontos ativo neste servidor, ou (1, None)."""
     row = await database.get_perfil_servidor(user_id, guild_id)
     if not row:
         return 1, None
@@ -77,7 +70,6 @@ async def tem_boost_pontos(user_id: str, guild_id: str):
     except Exception:
         return 2, "pontos"
 
-# ── Missões ────────────────────────────────────────────────────────────────────
 
 async def atualizar_missao(user_id: str, guild_id: str, campo: str, valor):
     from datetime import date
@@ -129,7 +121,6 @@ async def atualizar_missao_voz(user_id: str, guild_id: str, minutos: int):
         {"minutos_voz": atual + minutos}
     )
 
-# ── Comandos ───────────────────────────────────────────────────────────────────
 
 def registrar(bot):
 

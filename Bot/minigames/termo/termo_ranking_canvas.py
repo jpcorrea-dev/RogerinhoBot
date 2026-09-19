@@ -6,7 +6,6 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# ── Paleta (mesmo espírito visual do Termo — fundo escuro + verde/amarelo/cinza) ──
 VERDE        = ( 83, 141,  78)
 VERDE_ESCURO = ( 45,  80,  45)
 VERDE_SUAVE  = (170, 214, 168)
@@ -21,7 +20,6 @@ PONTOS_COR   = (200, 200, 205)
 W, H = 1000, 1500
 
 
-# ── Fontes ────────────────────────────────────────────────────────────────────
 
 def _fonte(tamanho: int, negrito: bool = False):
     preferencia = (
@@ -39,7 +37,6 @@ def _fonte(tamanho: int, negrito: bool = False):
     return ImageFont.load_default()
 
 
-# ── Limpeza de nomes ──────────────────────────────────────────────────────────
 
 _EMOJI_RE = re.compile(
     "["
@@ -59,7 +56,6 @@ def _limpar(texto: str, limite: int = 16) -> str:
     return texto.strip()[:limite]
 
 
-# ── Helpers visuais ───────────────────────────────────────────────────────────
 
 def _sombra(draw, xy, texto, font, fill, anchor="mm"):
     x, y = xy
@@ -100,7 +96,6 @@ def _separador(draw, y):
     draw.line([(70, y), (W - 70, y)], fill=(*VERDE_ESCURO, 90), width=1)
 
 
-# ── Fundo (mesmo espírito do tabuleiro do Termo, só que como pôster) ──────────
 
 def _fundo():
     img = Image.new("RGBA", (W, H), BG)
@@ -116,7 +111,6 @@ def _fundo():
     return img
 
 
-# ── Gerador Principal ─────────────────────────────────────────────────────────
 
 async def gerar_termo_ranking_canvas(bot, dados: list) -> io.BytesIO:
     img  = _fundo()
@@ -131,12 +125,10 @@ async def gerar_termo_ranking_canvas(bot, dados: list) -> io.BytesIO:
     f_detalhe  = _fonte(26)
     f_pos      = _fonte(40)
 
-    # ── Cabeçalho ──────────────────────────────────────────────────────────────
     _sombra(draw, (W // 2, 54),  "RANKING TERMO", f_titulo, VERDE_SUAVE, anchor="mt")
     _sombra(draw, (W // 2, 130), "Vitórias  •  Todos os servidores", f_sub, VERDE_SUAVE, anchor="mt")
     draw.line([(60, 182), (W - 60, 182)], fill=(*VERDE, 90), width=2)
 
-    # ── Busca avatares ─────────────────────────────────────────────────────────
     avatar_bytes_map = {}
     async with aiohttp.ClientSession() as session:
         for i, row in enumerate(dados[:10], start=1):
@@ -154,7 +146,6 @@ async def gerar_termo_ranking_canvas(bot, dados: list) -> io.BytesIO:
             except Exception:
                 avatar_bytes_map[i] = b""
 
-    # ── Pódio (top 3) ──────────────────────────────────────────────────────────
     podio = {
         1: {"cx": 500, "cy": 290, "raio": 95, "cor": VERDE,   "lim": 13},
         2: {"cx": 195, "cy": 345, "raio": 78, "cor": PRATA,   "lim": 10},
@@ -184,12 +175,10 @@ async def gerar_termo_ranking_canvas(bot, dados: list) -> io.BytesIO:
 
         max_y_podio = max(max_y_podio, ptos_y + 32)
 
-    # ── Separador entre pódio e lista ─────────────────────────────────────────
     sep_y    = max_y_podio + 20
     lista_y0 = sep_y + 32
     _separador(draw, sep_y)
 
-    # ── Lista (posições 4–10) ──────────────────────────────────────────────────
     linha_h = 120
 
     for i in range(3, min(10, len(dados))):
@@ -215,7 +204,6 @@ async def gerar_termo_ranking_canvas(bot, dados: list) -> io.BytesIO:
         tw = draw.textlength(vit_txt, font=f_vit_l)
         _sombra(draw, (W - 72 - tw / 2, cty), vit_txt, f_vit_l, VERDE_SUAVE, anchor="mm")
 
-    # ── Rodapé ────────────────────────────────────────────────────────────────
     draw.line([(60, H - 72), (W - 60, H - 72)], fill=(*VERDE, 60), width=1)
     _sombra(draw, (W // 2, H - 38), "Rogerinho  •  r!termo", f_detalhe, VERDE_ESCURO, anchor="mm")
 

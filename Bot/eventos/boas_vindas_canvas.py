@@ -6,7 +6,6 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# ── Paleta de Cores ──────────────────────────────────────────────────────────
 AZUL_ESCURO   = (10,  12,  28)
 AZUL_DISCORD  = (88, 101, 242)
 VERMELHO_SAIDA= (220,  50,  50)
@@ -16,9 +15,6 @@ CINZA_CLARO   = (225, 230, 245)
 
 W, H = 800, 400
 
-# ── Layouts prontos (customização Pro) ────────────────────────────────────────
-# Cada preset define posição/âncora do avatar, título e nome.
-# anchor no Pillow: "mt" = centralizado horiz., topo vert. | "lt" = esquerda, topo.
 LAYOUTS = {
     "classico": {
         "avatar": (W // 2, 125, 80),
@@ -39,9 +35,6 @@ LAYOUTS = {
 
 
 def _ajustar_fonte_e_texto(draw, texto, tamanho_inicial, largura_max, fonte_loader, tamanho_minimo=18):
-    """Encolhe a fonte progressivamente até o texto caber em largura_max. Se
-    mesmo no tamanho mínimo ainda não couber (texto extremamente longo/largo),
-    corta com reticências — garante que nunca vaza pra fora do canvas."""
     tamanho = tamanho_inicial
     fonte = fonte_loader(tamanho)
     while tamanho > tamanho_minimo and draw.textbbox((0, 0), texto, font=fonte)[2] > largura_max:
@@ -71,21 +64,18 @@ def carregar_fonte(tamanho):
         return ImageFont.load_default()
 
 
-# ── Fontes de título selecionáveis (customização Pro) ─────────────────────────
 FONTES_TITULO = {
-    "impacto":  "DejaVuSans-Bold.ttf",         # padrão atual — grosso e robusto
-    "classica": "DejaVuSans.ttf",               # mais fina e elegante
-    "bebas":    "BebasNeue-Regular.ttf",        # condensada, estilo pôster
-    "retro":    "Jersey10-Regular.ttf",         # estilo pixelado retrô
-    "billo":    "BILLO___.TTF",                 # grafite/urbana
-    "agua":     "Blue Water.otf",               # gotejante, estilo aquático
-    "guerreiro":"Fighting Spirit 2 bold.otf",   # estilo action/fighting game
+    "impacto":  "DejaVuSans-Bold.ttf",
+    "classica": "DejaVuSans.ttf",
+    "bebas":    "BebasNeue-Regular.ttf",
+    "retro":    "Jersey10-Regular.ttf",
+    "billo":    "BILLO___.TTF",
+    "agua":     "Blue Water.otf",
+    "guerreiro":"Fighting Spirit 2 bold.otf",
 }
 
 
 def carregar_fonte_titulo(tamanho, chave: str = None):
-    """Carrega a fonte do título com base na chave escolhida no painel.
-    Chave inválida/ausente cai no padrão ('impacto')."""
     nome_arquivo = FONTES_TITULO.get(chave) or FONTES_TITULO["impacto"]
     caminho = os.path.join(BASE_DIR, "fontes", nome_arquivo)
     try:
@@ -105,7 +95,6 @@ def _hex_para_rgb(hex_str: str, padrao=(255, 255, 255)):
 
 
 def carregar_fonte_nome(tamanho):
-    """Fonte robusta com suporte a caracteres especiais e maior impacto visual."""
     for nome in ["DejaVuSans-Bold.ttf", "DejaVuSans.ttf"]:
         caminho = os.path.join(BASE_DIR, "fontes", nome)
         if os.path.exists(caminho):
@@ -147,13 +136,11 @@ def desenhar_fundo_padrao(img, cor_acento):
 
 
 def desenhar_avatar(img, avatar_bytes, cx, cy, raio=80, cor_anel=AZUL_DISCORD):
-    """Avatar maior e imponente com sombra projetada mais profunda."""
     try:
         av = Image.open(io.BytesIO(avatar_bytes)).convert("RGBA").resize((raio * 2, raio * 2))
     except Exception:
         av = Image.new("RGBA", (raio * 2, raio * 2), (40, 40, 80, 255))
 
-    # Sombra do avatar
     shadow = Image.new("RGBA", img.size, (0, 0, 0, 0))
     ImageDraw.Draw(shadow).ellipse(
         [cx - raio - 8, cy - raio - 5, cx + raio + 8, cy + raio + 15],
@@ -162,13 +149,11 @@ def desenhar_avatar(img, avatar_bytes, cx, cy, raio=80, cor_anel=AZUL_DISCORD):
     shadow = shadow.filter(ImageFilter.GaussianBlur(10))
     img.paste(shadow, (0, 0), shadow)
 
-    # Máscara redonda
     mask = Image.new("L", (raio * 2, raio * 2), 0)
     ImageDraw.Draw(mask).ellipse([0, 0, raio * 2, raio * 2], fill=255)
     av.putalpha(mask)
     img.paste(av, (cx - raio, cy - raio), av)
 
-    # Anel neon externo
     anel = Image.new("RGBA", img.size, (0, 0, 0, 0))
     esp  = 5
     ImageDraw.Draw(anel).ellipse(
@@ -180,7 +165,6 @@ def desenhar_avatar(img, avatar_bytes, cx, cy, raio=80, cor_anel=AZUL_DISCORD):
 
 def texto_sombra(draw, xy, texto, font, fill, anchor="mt"):
     x, y = xy
-    # Sombra mais nítida para destacar bem em qualquer imagem de fundo
     draw.text((x + 3, y + 3), texto, fill=(0, 0, 0, 220), font=font, anchor=anchor)
     draw.text((x, y), texto, fill=fill, font=font, anchor=anchor)
 
@@ -232,7 +216,6 @@ def aplicar_fundo_customizado(img: Image.Image, fundo_bytes: bytes) -> Image.Ima
         fundo = Image.open(io.BytesIO(fundo_bytes)).convert("RGBA")
         fundo = fundo.resize((W, H), Image.LANCZOS)
 
-        # Overlay suave para dar contraste com as fontes brancas
         overlay = Image.new("RGBA", (W, H), (0, 0, 0, 40))
         fundo   = Image.alpha_composite(fundo, overlay)
 
@@ -242,16 +225,12 @@ def aplicar_fundo_customizado(img: Image.Image, fundo_bytes: bytes) -> Image.Ima
         return img
 
 
-# ── Gerador Principal (Estilo Koya Proporcional) ──────────────────────────────
-
-MAX_FRAMES_GIF          = 24               # teto de frames — controla tempo de geração e tamanho do arquivo
-TAMANHO_MAX_SAIDA_BYTES = 8 * 1024 * 1024   # 8MB — limite seguro de anexo no Discord
+MAX_FRAMES_GIF = 24
+TAMANHO_MAX_SAIDA_BYTES = 8 * 1024 * 1024
 
 
 def _compor_frame(fundo_rgba, avatar_bytes, nome_limpo, layout_cfg, cor_acento, cor_anel,
                    texto_titulo, tamanho_titulo_base, fonte_titulo, cor_titulo_rgb, tamanho_nome_base):
-    """Desenha avatar + textos + borda em cima de um fundo já pronto (WxH, RGBA).
-    Reaproveitado tanto pra imagem estática quanto pra cada frame de um GIF animado."""
     img  = fundo_rgba.copy()
     draw = ImageDraw.Draw(img)
 
@@ -275,17 +254,12 @@ def _compor_frame(fundo_rgba, avatar_bytes, nome_limpo, layout_cfg, cor_acento, 
 
 
 def _amostrar_indices(n_frames, maximo):
-    """Escolhe até 'maximo' índices espaçados uniformemente entre os frames
-    originais (sempre inclui o primeiro). Evita gerar/gastar tempo com GIFs
-    de dezenas/centenas de frames."""
     if n_frames <= maximo:
         return list(range(n_frames))
     return sorted(set(round(i * (n_frames - 1) / (maximo - 1)) for i in range(maximo)))
 
 
 def _abrir_frames_gif(fundo_bytes, maximo=MAX_FRAMES_GIF):
-    """Se fundo_bytes for um GIF animado, retorna (frames_rgba, duracoes_ms)
-    já limitados a 'maximo' frames — senão retorna None (caminho estático)."""
     try:
         img = Image.open(io.BytesIO(fundo_bytes))
     except Exception:
@@ -307,14 +281,14 @@ def _abrir_frames_gif(fundo_bytes, maximo=MAX_FRAMES_GIF):
             duracoes.append(duracao_acumulada)
             duracao_acumulada = 0
     if duracao_acumulada > 0 and duracoes:
-        duracoes[-1] += duracao_acumulada  # sobra do final, gruda no último frame
+        duracoes[-1] += duracao_acumulada
 
     return frames, duracoes
 
 
 def _salvar_gif_animado(frames_compostos, duracoes_ms) -> bytes:
     buf = io.BytesIO()
-    frames_rgb = [f.convert("RGB") for f in frames_compostos]  # sem transparência no resultado final
+    frames_rgb = [f.convert("RGB") for f in frames_compostos]
     frames_rgb[0].save(
         buf, format="GIF", save_all=True, append_images=frames_rgb[1:],
         duration=duracoes_ms, loop=0, optimize=True, disposal=2,
@@ -324,9 +298,6 @@ def _salvar_gif_animado(frames_compostos, duracoes_ms) -> bytes:
 
 def _tentar_gerar_gif_animado(fundo_bytes, avatar_bytes, nome_limpo, layout_cfg, cor_acento, cor_anel,
                                texto_titulo, tamanho_titulo_base, fonte_titulo, cor_titulo_rgb, tamanho_nome_base):
-    """Tenta gerar um GIF animado de verdade a partir do fundo. Retorna os
-    bytes do GIF, ou None se o fundo não for animado / passar do limite de
-    tamanho (nesses casos o chamador cai pro caminho estático)."""
     try:
         resultado = _abrir_frames_gif(fundo_bytes)
         if not resultado:
@@ -355,9 +326,6 @@ def _tentar_gerar_gif_animado(fundo_bytes, avatar_bytes, nome_limpo, layout_cfg,
 
 def _gerar_canvas_sync(nome, avatar_bytes, nome_servidor, total_membros, entrada,
                         fundo_bytes, layout, fonte_titulo, cor_titulo):
-    """Todo o trabalho pesado (Pillow) roda aqui, de forma síncrona — chamado
-    via run_in_executor pra não travar o event loop do bot enquanto processa
-    (principalmente relevante agora que um GIF pode ter vários frames)."""
     cor_acento = AZUL_DISCORD if entrada else VERMELHO_SAIDA
     cor_anel   = AZUL_DISCORD if entrada else VERMELHO_SAIDA
     layout_cfg = LAYOUTS.get(layout) or LAYOUTS["classico"]
@@ -367,7 +335,6 @@ def _gerar_canvas_sync(nome, avatar_bytes, nome_servidor, total_membros, entrada
     tamanho_nome_base   = 36 if (layout == "classico" or layout is None) else 30
     nome_limpo = limpar_texto(nome)[:25]
 
-    # ── Caminho animado: só tenta se tiver fundo customizado ─────────────────
     if fundo_bytes:
         dados_gif = _tentar_gerar_gif_animado(
             fundo_bytes, avatar_bytes, nome_limpo, layout_cfg, cor_acento, cor_anel,
@@ -376,7 +343,6 @@ def _gerar_canvas_sync(nome, avatar_bytes, nome_servidor, total_membros, entrada
         if dados_gif is not None:
             return dados_gif, "gif"
 
-    # ── Caminho estático (sem fundo, fundo não-animado, ou fallback do GIF) ──
     img = Image.new("RGBA", (W, H), AZUL_ESCURO)
     if fundo_bytes:
         img = aplicar_fundo_customizado(img, fundo_bytes)
@@ -402,15 +368,6 @@ async def gerar_boas_vindas_canvas(
     fonte_titulo: str = None,
     cor_titulo: str = None,
 ):
-    """Gera o cartão de boas-vindas/saída.
-
-    Se o fundo configurado for um GIF animado (até 24 frames amostrados, até
-    8MB de saída), o resultado TAMBÉM é um GIF animado de verdade — senão,
-    cai numa imagem estática (PNG), como sempre foi.
-
-    Retorna (io.BytesIO, extensao) — extensao é "gif" ou "png", pra quem
-    chama saber qual nome de arquivo usar.
-    """
     fundo_bytes = await _baixar_fundo(fundo_url)
 
     loop = asyncio.get_event_loop()

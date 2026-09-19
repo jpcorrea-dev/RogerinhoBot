@@ -10,7 +10,6 @@ import database
 from utils.visual import cores
 from utils.emojis import emoji
 
-# ── Embed do Lobby ────────────────────────────────────────────────────────────
 def criar_embed_lobby(jogadores):
     lista = "\n".join([f"• {j.display_name}" for j in jogadores]) if jogadores else "Ninguém entrou ainda..."
     embed = discord.Embed(
@@ -25,7 +24,6 @@ def criar_embed_lobby(jogadores):
     return embed
 
 
-# ── Views do Lobby ────────────────────────────────────────────────────────────
 class LobbyView(View):
     def __init__(self, key, partidas):
         super().__init__(timeout=35)
@@ -34,7 +32,6 @@ class LobbyView(View):
 
     @discord.ui.button(label="Entrar", emoji=emoji("joinha", "✅"), style=discord.ButtonStyle.green)
     async def entrar(self, interaction: discord.Interaction, button: Button):
-        # Verifica se a partida ainda existe (bot pode ter reiniciado)
         if self.key not in self.partidas:
             await interaction.response.send_message(
                 "❌ Este lobby expirou. Use `/iniciar` para criar um novo.", ephemeral=True
@@ -68,7 +65,6 @@ class LobbyView(View):
         await interaction.response.edit_message(embed=criar_embed_lobby(jogadores), view=self)
 
 
-# ── Botões de Votação ─────────────────────────────────────────────────────────
 class VotoButton(discord.ui.Button):
     def __init__(self, jogador, emoji_cor):
         super().__init__(
@@ -108,7 +104,6 @@ class VotacaoView(discord.ui.View):
         ja_votou = interaction.user.id in self.votos
         self.votos[interaction.user.id] = alvo_id
 
-        # Atualiza contagem nos botões
         for child in self.children:
             if isinstance(child, VotoButton):
                 total = list(self.votos.values()).count(child.alvo_id)
@@ -129,14 +124,11 @@ async def criar_menu_votacao(view, jogadores):
         view.add_item(VotoButton(jogador, cores[i % len(cores)]))
 
 
-# ── Lógica Principal do Jogo ──────────────────────────────────────────────────
 async def iniciar_jogo(canal, jogadores, guild_id):
-    """Executa o jogo completo: DMs → turnos → votação → resultado."""
     categoria = random.choice(list(banco.keys()))
     palavra   = random.choice(banco[categoria])
     impostor  = random.choice(jogadores)
 
-    # 1. Envia DMs para todos
     for jogador in jogadores:
         try:
             if jogador == impostor:
@@ -156,7 +148,6 @@ async def iniciar_jogo(canal, jogadores, guild_id):
         except Exception:
             await canal.send((await t(guild_id, "dm_erro")).format(mencao=jogador.mention))
 
-    # 2. Turnos de fala em ordem aleatória
     ordem_fala = jogadores.copy()
     random.shuffle(ordem_fala)
     for jogador in ordem_fala:
@@ -166,7 +157,6 @@ async def iniciar_jogo(canal, jogadores, guild_id):
         ))
         await asyncio.sleep(15)
 
-    # 3. Votação — filtra jogadores que saíram do servidor durante o jogo
     jogadores_validos = []
     for j in jogadores:
         try:
@@ -176,7 +166,6 @@ async def iniciar_jogo(canal, jogadores, guild_id):
         except Exception:
             pass
 
-    # Se o impostor saiu, avisa e encerra (vitória dos inocentes)
     if impostor not in jogadores_validos:
         await canal.send(embed=discord.Embed(
             title="🕵️ O Impostor fugiu!",
@@ -185,7 +174,6 @@ async def iniciar_jogo(canal, jogadores, guild_id):
         ))
         return
 
-    # Se ficaram menos de 3 jogadores válidos, não dá pra votar
     if len(jogadores_validos) < 3:
         await canal.send(embed=discord.Embed(
             description="❌ Jogadores insuficientes para a votação. Partida encerrada.",
@@ -206,7 +194,6 @@ async def iniciar_jogo(canal, jogadores, guild_id):
     await asyncio.sleep(30)
     view_votacao.stop()
 
-    # 4. Apuração dos votos
     if not view_votacao.votos:
         await canal.send((await t(guild_id, "sem_votos")).format(palavra=palavra))
         return
@@ -230,7 +217,6 @@ async def iniciar_jogo(canal, jogadores, guild_id):
     vencedor_voto_id = max(contagem, key=contagem.get)
     votos_max        = contagem[vencedor_voto_id]
 
-    # Empate = vitória do Impostor (votação dividida, ele escapou)
     if list(contagem.values()).count(votos_max) > 1:
         config_emp    = await database.get_config(guild_id)
         idioma_emp    = config_emp.get("idioma", "pt") if config_emp else "pt"
@@ -259,7 +245,6 @@ async def iniciar_jogo(canal, jogadores, guild_id):
 
     buffer = await gerar_imagem_vitoria_final(jogadores_validos, impostor, vitoria_inocentes, idioma_atual)
 
-    # Sem imagem: envia texto simples
     if buffer is None:
         resultado_txt = (
             await t(guild_id, "tripulantes_venceram")

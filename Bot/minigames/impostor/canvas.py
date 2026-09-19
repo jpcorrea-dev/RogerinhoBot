@@ -5,7 +5,6 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# ── Paleta ────────────────────────────────────────────────────────────────────
 VITORIA_INOCENTES = {
     "bg_topo":    (20,  60,  20),
     "bg_base":    (10,  25,  10),
@@ -53,7 +52,6 @@ def desenhar_avatar_circular(img, avatar_bytes, cx, cy, raio, cor_anel, espessur
     except Exception:
         av = PI.new("RGBA", (raio*2, raio*2), (60, 60, 60, 255))
 
-    # Anel com glow
     anel_r = raio + espessura + 6
     glow   = PI.new("RGBA", (anel_r*2+20, anel_r*2+20), (0,0,0,0))
     gd     = ImageDraw.Draw(glow)
@@ -66,21 +64,18 @@ def desenhar_avatar_circular(img, avatar_bytes, cx, cy, raio, cor_anel, espessur
               (cx - anel_r - 10, cy - anel_r - 10),
               glow_blur.split()[3])
 
-    # Anel sólido
     anel_img = PI.new("RGBA", (anel_r*2, anel_r*2), (0,0,0,0))
     ImageDraw.Draw(anel_img).ellipse(
         [0, 0, anel_r*2, anel_r*2], outline=(*cor_anel, 255), width=espessura
     )
     img.paste(anel_img, (cx-anel_r, cy-anel_r), anel_img)
 
-    # Avatar circular
     mask = PI.new("L", (raio*2, raio*2), 0)
     ImageDraw.Draw(mask).ellipse([0, 0, raio*2, raio*2], fill=255)
     av.putalpha(mask)
     img.paste(av, (cx-raio, cy-raio), av)
 
 def calcular_layout(n_jogadores):
-    """Retorna lista de (cx, cy) para cada jogador e altura total da imagem."""
     if n_jogadores <= 4:
         cols, raio = 4, 100
     elif n_jogadores <= 6:
@@ -90,7 +85,7 @@ def calcular_layout(n_jogadores):
 
     linhas = math.ceil(n_jogadores / cols)
     pad_x  = 80
-    pad_y  = 320  # espaço para o título
+    pad_y  = 280
     gap_x  = (W - pad_x*2 - raio*2*cols) // max(cols-1, 1)
     gap_y  = raio*2 + 80
 
@@ -110,11 +105,9 @@ async def gerar_imagem_vitoria_final(jogadores_partida, impostor_obj, vitoria_in
 
     posicoes, H = calcular_layout(len(jogadores_partida))
 
-    # Impostor sempre no slot 0
     outros      = [j for j in jogadores_partida if j.id != impostor_obj.id]
     ordem_final = [impostor_obj] + outros
 
-    # ── Fundo com gradiente ───────────────────────────────────────────────────
     img  = Image.new("RGBA", (W, H), (0, 0, 0, 255))
     draw = ImageDraw.Draw(img)
 
@@ -125,7 +118,6 @@ async def gerar_imagem_vitoria_final(jogadores_partida, impostor_obj, vitoria_in
         b = int(cores["bg_topo"][2] + (cores["bg_base"][2] - cores["bg_topo"][2]) * t)
         draw.line([(0, y), (W, y)], fill=(r, g, b))
 
-    # ── Título ────────────────────────────────────────────────────────────────
     fonte_titulo    = carregar_fonte(110)
     fonte_subtitulo = carregar_fonte(52)
     fonte_nome      = carregar_fonte(38)
@@ -138,7 +130,6 @@ async def gerar_imagem_vitoria_final(jogadores_partida, impostor_obj, vitoria_in
         titulo    = "VITÓRIA DO IMPOSTOR" if idioma == "pt" else "IMPOSTOR WINS"
         subtitulo = "ESCAPOU!" if idioma == "pt" else "GOT AWAY!"
 
-    # Glow no título
     glow_txt = Image.new("RGBA", (W, H), (0,0,0,0))
     gd = ImageDraw.Draw(glow_txt)
     for i in range(8, 0, -2):
@@ -153,13 +144,11 @@ async def gerar_imagem_vitoria_final(jogadores_partida, impostor_obj, vitoria_in
     draw.text((W//2, 80),  limpar(titulo),    fill=cores["titulo"],    font=fonte_titulo,    anchor="mm")
     draw.text((W//2, 160), limpar(subtitulo), fill=cores["subtitulo"], font=fonte_subtitulo, anchor="mm")
 
-    # Linha decorativa
     for x in range(60, W-60):
         t = abs(x - W//2) / (W//2 - 60)
         alpha = int(180 * (1-t))
         draw.point((x, 195), fill=(*cores["titulo"], alpha))
 
-    # ── Avatares ──────────────────────────────────────────────────────────────
     for i, jogador in enumerate(ordem_final):
         if i >= len(posicoes):
             break
@@ -172,11 +161,9 @@ async def gerar_imagem_vitoria_final(jogadores_partida, impostor_obj, vitoria_in
         desenhar_avatar_circular(img, avatar_bytes, cx, cy, raio, cor_anel)
         draw = ImageDraw.Draw(img)
 
-        # Nome
         nome = limpar(jogador.display_name.upper())[:16]
         draw.text((cx, cy + raio + 22), nome, fill=(255,255,255), font=fonte_nome, anchor="mm")
 
-        # Label IMPOSTOR / INOCENTE
         if eh_impostor:
             label = "IMPOSTOR"
             cor_l = cores["label_impostor"]

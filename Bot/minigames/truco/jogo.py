@@ -19,9 +19,6 @@ def valor_anterior_truco(tipo, valor_atual):
     inv = {v: k for k, v in PROXIMO_TRUCO[tipo].items()}
     return inv.get(valor_atual, valor_atual)
 
-# ─────────────────────────────────────────────────────────────────────────────
-# ESTADO
-# ─────────────────────────────────────────────────────────────────────────────
 
 class EstadoTruco:
     def __init__(self, jogadores, tipo, formato, guild_id, canal):
@@ -32,7 +29,6 @@ class EstadoTruco:
         self.canal       = canal
         self.bot         = canal._state._get_client()
 
-        # Duplas: Cima(0)+Baixo(1) = Dupla 0 | Esq(2)+Dir(3) = Dupla 1
         if formato == "1x1":
             self.duplas = [[jogadores[0]], [jogadores[1]]]
         else:
@@ -121,7 +117,6 @@ class EstadoTruco:
         buf = await gerar_mesa(self, stats=stats)
         emb = discord.Embed(color=cores.SUCESSO).set_image(url="attachment://mesa.png")
         if self.mensagem_mesa is None:
-            await rate_limiter.acquire()  # espaçamento global entre chamadas ao Discord
             self.mensagem_mesa = await self.canal.send(
                 embed=emb, file=discord.File(fp=buf, filename="mesa.png")
             )
@@ -138,9 +133,6 @@ class EstadoTruco:
                 )
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# LOBBY
-# ─────────────────────────────────────────────────────────────────────────────
 
 def criar_embed_lobby_truco(jogadores, tipo, formato):
     max_j = 2 if formato == "1x1" else 4
@@ -198,9 +190,6 @@ class LobbyTrucoView(View):
             embed=criar_embed_lobby_truco(jogadores, self.tipo, self.formato), view=self)
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# VIEW JOGAR CARTA
-# ─────────────────────────────────────────────────────────────────────────────
 
 class JogarCartaView(View):
     def __init__(self, estado: EstadoTruco, jogador, msg_ref=None, pode_trucar=True):
@@ -276,9 +265,6 @@ class JogarCartaView(View):
             except: pass
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# VIEW TRUCO
-# ─────────────────────────────────────────────────────────────────────────────
 
 class TrucoView(View):
     def __init__(self, estado: EstadoTruco, dupla_responde_idx):
@@ -349,9 +335,6 @@ class TrucoView(View):
         return cb
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# VIEW MÃO DE 11/10
-# ─────────────────────────────────────────────────────────────────────────────
 
 class Mao11View(View):
     def __init__(self, estado: EstadoTruco, dupla_idx):
@@ -401,9 +384,6 @@ class Mao11View(View):
         return cb
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# FLUXO PRINCIPAL
-# ─────────────────────────────────────────────────────────────────────────────
 
 async def iniciar_truco(canal, jogadores, tipo, formato, guild_id):
     estado = EstadoTruco(jogadores, tipo, formato, guild_id, canal)
@@ -484,10 +464,8 @@ async def _executar_vazas(estado: EstadoTruco, pode_trucar: bool):
     
     n = len(estado.jogadores)
     
-    # Ordem fixa anti-horária: Baixo(1) -> Direita(3) -> Cima(0) -> Esquerda(2)
     sequencia_ah = [1, 0] if n == 2 else [1, 3, 0, 2]
     
-    # Quem corta o baralho / começa a rodada. Rotaciona baseado na rodada.
     idx_seq = (estado.rodada - 1) % n
     proximo_inicio = sequencia_ah[idx_seq]
 
@@ -504,17 +482,14 @@ async def _executar_vazas(estado: EstadoTruco, pode_trucar: bool):
         resultado_vazas.append(vencedor_dupla)
         dupla_ganha = _avaliar_vazas(resultado_vazas)
 
-        # Lógica: Quem ganha a vaza é o próximo a jogar
         if vencedor_dupla is not None:
             ultima_mao = estado.historico_maos[-1]
             pid_forte = ultima_mao["carta_forte"][0]
-            # Busca o índice exato do jogador que bateu a maior carta
             for i, j in enumerate(estado.jogadores):
                 if str(j.id) == pid_forte:
                     proximo_inicio = i
                     break
         else:
-            # Cangou (empate): quem iniciou esta vaza, inicia a próxima
             proximo_inicio = iniciou_vaza[-1] 
 
         if dupla_ganha == "continua":

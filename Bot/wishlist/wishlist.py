@@ -5,13 +5,13 @@ import database
 from utils.visual import cores
 from utils.emojis import emoji
 
-MAX_WISHLIST = 20   # itens por usuário por servidor
+
+MAX_WISHLIST = 25
 
 
-# ── Views ─────────────────────────────────────────────────────────────────────
+
 
 class WishlistView(View):
-    """Menu principal da wishlist com 3 botões."""
 
     def __init__(self, user_id: str, guild_id: str):
         super().__init__(timeout=120)
@@ -42,7 +42,6 @@ class WishlistView(View):
 
 
 class RemoverView(View):
-    """Select menu dinâmico para remover um item da wishlist."""
 
     def __init__(self, user_id: str, guild_id: str, itens: list):
         super().__init__(timeout=60)
@@ -73,7 +72,6 @@ class RemoverView(View):
             "✅ Jogo removido da wishlist!", ephemeral=True)
 
 
-# ── Modal para adicionar ──────────────────────────────────────────────────────
 
 class AdicionarModal(Modal, title="Adicionar à Wishlist"):
 
@@ -107,7 +105,6 @@ class AdicionarModal(Modal, title="Adicionar à Wishlist"):
 
         nome_jogo = self.nome.value.strip()
 
-        # Verifica limite
         itens = await _buscar_itens(self.user_id, self.guild_id)
         if len(itens) >= MAX_WISHLIST:
             await interaction.followup.send(
@@ -115,14 +112,12 @@ class AdicionarModal(Modal, title="Adicionar à Wishlist"):
                 ephemeral=True)
             return
 
-        # Verifica duplicata
         nomes = [i["nome_jogo"].lower() for i in itens]
         if nome_jogo.lower() in nomes:
             await interaction.followup.send(
                 f"⚠️ **{nome_jogo}** já está na sua wishlist.", ephemeral=True)
             return
 
-        # Busca app_id na Steam se for steam
         app_id = None
         if plat == "steam":
             app_id = await _buscar_appid_steam(nome_jogo)
@@ -147,7 +142,6 @@ class AdicionarModal(Modal, title="Adicionar à Wishlist"):
             ephemeral=True)
 
 
-# ── Helpers de banco ──────────────────────────────────────────────────────────
 
 async def _buscar_itens(user_id: str, guild_id: str) -> list:
     return await database.db_select("wishlist", {
@@ -183,7 +177,6 @@ async def _embed_lista(user_id: str, guild_id: str) -> discord.Embed:
     return embed
 
 
-# ── Steam: busca AppID por nome ───────────────────────────────────────────────
 
 async def _buscar_appid_steam(nome: str) -> int | None:
     import aiohttp
@@ -194,7 +187,6 @@ async def _buscar_appid_steam(nome: str) -> int | None:
                 data  = await r.json()
                 apps  = data.get("applist", {}).get("apps", [])
                 nome_l = nome.lower()
-                # Busca exata primeiro, depois parcial
                 for app in apps:
                     if app.get("name", "").lower() == nome_l:
                         return app["appid"]
@@ -206,7 +198,6 @@ async def _buscar_appid_steam(nome: str) -> int | None:
     return None
 
 
-# ── Comando /wishlist ─────────────────────────────────────────────────────────
 
 def registrar(bot):
 

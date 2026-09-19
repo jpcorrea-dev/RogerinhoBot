@@ -11,7 +11,6 @@ from utils.emojis import emoji
 
 def registrar(bot):
 
-    # ── r!set-ranking (prefixo — mantém) ─────────────────────────────────────
 
     @bot.command(name="set-ranking")
     @commands.has_permissions(administrator=True)
@@ -28,7 +27,6 @@ def registrar(bot):
             await ctx.send(
                 "🔒 Você precisa ser **Administrador** para usar este comando.", delete_after=10)
 
-    # ── /set-pts (slash Pro) ──────────────────────────────────────────────────
 
     @bot.tree.command(
         name="set-pts",
@@ -74,7 +72,6 @@ def registrar(bot):
             await interaction.response.send_message(
                 "🔒 Você precisa ser **Administrador** para usar este comando.", ephemeral=True)
 
-    # ── /resetar (slash Pro) ──────────────────────────────────────────────────
 
     @bot.tree.command(
         name="resetar",
@@ -92,7 +89,6 @@ def registrar(bot):
                 ephemeral=True)
             return
 
-        # Confirmação com botão antes de resetar
         embed = aviso(
             "Confirmar reset",
             "Isso vai **apagar a pontuação de todos** no Hall da Fama.\n"

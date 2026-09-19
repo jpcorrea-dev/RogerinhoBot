@@ -11,7 +11,6 @@ from utils.emojis import reagir
 from utils.visual import cores
 
 async def _buscar_avatar(url: str) -> bytes:
-    """Baixa o avatar do membro como bytes."""
     try:
         async with aiohttp.ClientSession() as s:
             async with s.get(url) as r:
@@ -81,7 +80,6 @@ def registrar(bot):
         except Exception as e:
             print(f"Erro ao remover canal: {e}")
 
-    # ── Boas-vindas ───────────────────────────────────────────────────────────
 
     @bot.event
     async def on_member_join(member):
@@ -94,7 +92,6 @@ def registrar(bot):
 
             pro = await verificar_premium(guild_id)
 
-            # ── Cargo(s) automático(s) — Free: 1, Pro: quantos configurar ──────
             cargos_raw = config.get("cargos_boas_vindas") or \
                 ([config["cargo_boas_vindas"]] if config.get("cargo_boas_vindas") else [])
             if not pro:
@@ -123,7 +120,6 @@ def registrar(bot):
             av_url   = member.display_avatar.replace(size=256, format="png").url
             av_bytes = await _buscar_avatar(av_url)
 
-            # ── Slot 1: mensagem principal (canal_boas_vindas) ──────────────────
             canal_id = config.get("canal_boas_vindas")
             if canal_id:
                 canal = guild.get_channel(int(canal_id))
@@ -140,7 +136,6 @@ def registrar(bot):
                     await logar_evento(bot, guild_id, "⚠️ Canal de boas-vindas não encontrado",
                         "O canal configurado pra boas-vindas não existe mais (foi deletado?). Configure um novo no painel.", nivel="aviso")
 
-            # ── Slot 2 (Pro): mensagem simples extra em outro canal ─────────────
             if pro:
                 canal_geral_id = config.get("canal_geral_boas_vindas")
                 if canal_geral_id:
@@ -160,14 +155,13 @@ def registrar(bot):
                         await logar_evento(bot, guild_id, "⚠️ Canal extra de boas-vindas não encontrado",
                             "O canal extra configurado (mensagem simples) não existe mais.", nivel="aviso")
 
-                # ── Slot 3 (Pro): DM pro membro ──────────────────────────────────
                 if config.get("dm_boas_vindas_ativo"):
                     msg_dm = _preencher_template(
                         config.get("msg_dm_boas_vindas") or "👋 Bem-vindo(a) ao **{servidor}**, {nome}!", member, guild)
                     try:
                         await member.send(msg_dm)
                     except discord.Forbidden:
-                        pass  # PV fechado é muito comum — não é um erro que o admin precisa ver
+                        pass
                     except Exception as e:
                         await logar_evento(bot, guild_id, "⚠️ Erro ao enviar DM de boas-vindas",
                             f"Falha inesperada ao mandar DM pra {member.mention}: {e}", nivel="aviso")
@@ -177,7 +171,6 @@ def registrar(bot):
             await logar_evento(bot, guild_id, "❌ Erro geral no boas-vindas", str(e))
 
     async def _enviar_mensagem_principal(canal, member, guild, config, pro, av_bytes):
-        """Monta e envia a mensagem/canvas principal de boas-vindas no canal configurado."""
         msg = _preencher_template(config.get("msg_boasvindas") or "👋 Bem-vindo(a) {mention}!", member, guild)
         modo    = config.get("modo_boasvindas") or "embed"
         cor_hex = config.get("cor_embed_boasvindas") or "#9D4EDD"
@@ -193,7 +186,6 @@ def registrar(bot):
             await reagir(msg_bv, "festa", fallback="🎉")
             return
 
-        # Customização visual do canvas — exclusiva Pro
         layout       = config.get("layout_boasvindas")       if pro else None
         fonte_titulo = config.get("fonte_titulo_boasvindas") if pro else None
         cor_titulo   = config.get("cor_titulo_boasvindas")   if pro else None
@@ -221,7 +213,6 @@ def registrar(bot):
             msg_bv  = await canal.send(embed=embed, file=arquivo)
             await reagir(msg_bv, "festa", fallback="🎉")
 
-    # ── Saída ─────────────────────────────────────────────────────────────────
 
     @bot.event
     async def on_member_remove(member):
@@ -232,11 +223,9 @@ def registrar(bot):
             if not config:
                 return
 
-            # Respeita o toggle de saída
             if not config.get("saida_ativo"):
                 return
 
-            # Usa canal_saida se configurado, senão cai no canal_boas_vindas
             canal_id = config.get("canal_saida") or config.get("canal_boas_vindas")
             if not canal_id:
                 return

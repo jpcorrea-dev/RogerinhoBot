@@ -4,14 +4,10 @@ import database
 
 
 def _parece_steam(id_jogo: str) -> bool:
-    """IDs da Steam são sempre numéricos (appid); IDs da Epic são strings
-    alfanuméricas (hex/UUID). Usamos isso pra decidir qual checagem aplicar,
-    já que a tabela `promos` não guarda a plataforma de cada linha."""
     return id_jogo.isdigit()
 
 
 async def _ainda_em_promocao_steam(session: aiohttp.ClientSession, id_app: str) -> bool:
-    """True se o app ainda estiver com desconto ativo ou for grátis."""
     url = (f"https://store.steampowered.com/api/appdetails?appids={id_app}"
            f"&cc=br&l=brazilian&filters=price_overview,basic")
     try:
@@ -19,7 +15,6 @@ async def _ainda_em_promocao_steam(session: aiohttp.ClientSession, id_app: str) 
             dados = await resp.json(content_type=None)
             info = dados.get(str(id_app)) if dados else None
             if not info or not info.get("success"):
-                # jogo removido da loja / appid inválido -> pode limpar
                 return False
             data = info.get("data", {})
             if data.get("is_free"):
@@ -28,11 +23,9 @@ async def _ainda_em_promocao_steam(session: aiohttp.ClientSession, id_app: str) 
             return bool(price and price.get("discount_percent", 0) > 0)
     except Exception as e:
         print(f"⚠️ Erro checar promo Steam {id_app}: {e}")
-        return True  # em caso de erro de rede, não arrisca apagar
 
 
 async def ids_gratis_epic_atuais() -> set:
-    """Busca a lista de jogos atualmente grátis na Epic Games Store."""
     url = ("https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions"
            "?locale=pt-BR&country=BR&allowCountries=BR")
     ids_gratis = set()
@@ -48,8 +41,6 @@ async def ids_gratis_epic_atuais() -> set:
 
 
 def ids_gratis_epic_de_lista(jogos: list) -> set:
-    """Extrai os IDs atualmente grátis de uma lista já obtida da API da Epic
-    (evita uma segunda chamada quando quem chama já tem a lista em mãos)."""
     ids_gratis = set()
     for jogo in jogos:
         promos = jogo.get("promotions")
@@ -63,9 +54,6 @@ def ids_gratis_epic_de_lista(jogos: list) -> set:
 
 
 async def limpar_epic_por_lista(jogos_atuais: list) -> int:
-    """Remove da tabela `promos` as entradas Epic (id não-numérico) cujo jogo
-    não está mais na lista atual de grátis. Pensado pra rodar 1x por ciclo da
-    task `verificar_epic_gratis`, reaproveitando a lista já buscada da API."""
     ids_atuais = ids_gratis_epic_de_lista(jogos_atuais)
     todas = await database.db_select("promos")
     removidos = 0
@@ -80,8 +68,6 @@ async def limpar_epic_por_lista(jogos_atuais: list) -> int:
 
 
 async def limpar_promos_de_guild(guild_id: str) -> int:
-    """Remove todas as linhas de `promos` de um servidor específico.
-    Usado quando o bot é removido de um servidor."""
     rows = await database.db_select("promos", {"guild_id": guild_id})
     for row in rows:
         await database.db_delete("promos", {"id_jogo": row["id_jogo"], "guild_id": guild_id})
@@ -89,14 +75,6 @@ async def limpar_promos_de_guild(guild_id: str) -> int:
 
 
 async def limpar_tabela_promos(bot) -> tuple[int, int, int]:
-    """
-    Limpeza completa (pontual) da tabela `promos`:
-      1) Remove entradas de servidores que não têm mais o bot.
-      2) Remove promoções Steam que já não estão mais em oferta.
-      3) Remove jogos grátis da Epic que já saíram do catálogo grátis atual.
-
-    Retorna (removidos_guild, removidos_steam, removidos_epic).
-    """
     todas = await database.db_select("promos")
     guild_ids_ativos = {str(g.id) for g in bot.guilds}
 

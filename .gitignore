@@ -1,1 +1,10 @@
+.env
+.env.*
+!.env.example
 Bot/.env
+__pycache__/
+*.py[cod]
+*.pyo
+*.log
+*.sqlite3
+*.db

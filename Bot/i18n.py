@@ -1,12 +1,7 @@
 import time
 import database
 
-# Evita bater no Supabase toda vez que uma mensagem precisa ser traduzida —
-# o idioma de um servidor quase nunca muda, então cachear por alguns minutos
-# corta boa parte da latência de comandos que chamam t() várias vezes seguidas
-# (como a votação do Impostor, que chama t() antes de responder à interação).
 _cache_idioma: dict[str, tuple[str, float]] = {}
-_CACHE_IDIOMA_TTL = 300  # 5 minutos
 
 TEXTOS = {
     "pt": {
@@ -22,7 +17,6 @@ TEXTOS = {
         "rank_config_ok": "✅ **Canal de Ranking definido para:** {mencao}",
         "def_ok": "✅ Placar de **{nome}** definido para **{pontos}** pontos!",
         "pts_ok": "✅ Ajustado: **{sinal}{qtd}** pontos para **{nome}**!",
-# --- SEÇÃO DE AJUDA ---
         "ajuda_menu_placeholder": "Escolha uma categoria...",
         "ajuda_home_titulo": "📖 Central de Ajuda do Rogerinho",
         "ajuda_home_desc": (
@@ -87,7 +81,6 @@ TEXTOS = {
         ),
         
         "ajuda_rodape": "Solicitado por {nome}",
-        # ----------------------
         "hall_titulo": "🏆 HALL DA FAMA 🏆",
         "hall_desc": "✨ *O pódio de quem mais joga e menos estuda...* ✨\n\nOs 10 primeiros do servidor ficam eternizados aqui embaixo. Bora subir?",
         "hall_rodape": "Rogerinho -- V2.1.0",
@@ -137,7 +130,6 @@ TEXTOS = {
         "voto_registrado": "✅ Voto registrado!",
         "voto_alterado": "🔄 Voto alterado!",
         "rodape_bot": "Rogerinho — O bot que não estuda mas te ajuda.",
-        # Economia
         "trabalhar_sucesso": "💼 Você trabalhou duro e ganhou **{coins} Roger Coins**!",
         "trabalhar_cooldown": "⏳ Você já trabalhou! Volte em **{tempo}**.",
         "coins_ganhas": "🪙 +{coins} Roger Coins pelo minigame!",
@@ -159,7 +151,6 @@ TEXTOS = {
         "missoes_rodape": "Resetam todo dia à meia-noite",
         "boost_ativo": "⚡ Boost 2x ativo até {hora}!",
         "voz_coins": "🎙️ +{coins} Roger Coins por ficar em voz!",
-        # Premium
         "premium_embed_titulo": "👑 Rogerinho Pro",
         "premium_embed_desc": "Eleve seu servidor ao próximo nível.",
         "botao_assinar": "👑 Assinar Rogerinho Pro",
@@ -178,7 +169,6 @@ TEXTOS = {
         "def_ok": "✅ **{nome}**'s score set to **{pontos}** points!",
         "pts_ok": "✅ Adjusted: **{sinal}{qtd}** points for **{nome}**!",
 
-# --- HELP SECTION (EN) ---
         "ajuda_menu_placeholder": "Choose a category...",
         "ajuda_home_titulo": "📖 Rogerinho's Help Center",
         "ajuda_home_desc": (
@@ -247,7 +237,6 @@ TEXTOS = {
         ),
         
         "ajuda_rodape": "Requested by {nome}",
-        # --------------------------
         "hall_titulo": "🏆 HALL OF FAME 🏆",
         "hall_desc": "✨ *The podium for those who play the most and study the least...* ✨\n\nThe server's top 10 get immortalized right below. Ready to climb up?",
         "hall_rodape": "Rogerinho -- V2.1.0",
@@ -297,7 +286,6 @@ TEXTOS = {
         "voto_registrado": "✅ Vote registered!",
         "voto_alterado": "🔄 Vote changed!",
         "rodape_bot": "Rogerinho — The bot that doesn't study but helps you.",
-        # Economy
         "trabalhar_sucesso": "💼 You worked hard and earned **{coins} Roger Coins**!",
         "trabalhar_cooldown": "⏳ You already worked! Come back in **{tempo}**.",
         "coins_ganhas": "🪙 +{coins} Roger Coins for the minigame!",
@@ -336,8 +324,6 @@ async def obter_idioma(guild_id):
     return idioma
 
 def invalidar_cache_idioma(guild_id):
-    """Chamar sempre que o idioma de um servidor for alterado (ex: /idioma),
-    senão o cache mantém o idioma antigo por até 5 minutos."""
     _cache_idioma.pop(str(guild_id), None)
 
 async def t(guild_id, chave):
