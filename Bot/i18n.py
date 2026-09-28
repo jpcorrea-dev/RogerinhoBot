@@ -2,6 +2,7 @@ import time
 import database
 
 _cache_idioma: dict[str, tuple[str, float]] = {}
+_CACHE_IDIOMA_TTL = 300
 
 TEXTOS = {
     "pt": {
